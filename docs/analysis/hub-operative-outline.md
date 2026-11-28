@@ -55,6 +55,31 @@ anything near it, and an "0 overlaps" gate is structurally blind to it.
 **Decision: use the envelope rule (42.05 mm).** A gate that cannot see the risk is
 not permission to take it.
 
+### Why "leave the fork open" is half right
+
+PR #590 (which corrects #589 on the keep-out) argues the 41.4 vs 42.05 question
+should be **left open** because it turns on a fab rule, not arithmetic. That is
+right about the fab rule and wrong about where the arithmetic sits. Two separate
+questions:
+
+1. **Does 41.4 satisfy the 1.2 mm edge rule against the 39.65 envelope?**
+   `(41.40 − 39.65) / 2 = 0.875 mm`. **No.** This is arithmetic and it is settled;
+   41.4 fails the rule as written.
+2. **Is 1.2 mm the right rule?** Unverified — it awaits the JLCPCB stiffener-inset
+   answer. This is the genuine fork.
+
+So the fork is about **the value of the rule**, not about whether 41.4 meets it.
+Anyone reading "the fork is open" as "41.4 might be fine under the current rule"
+is reading it wrong, and #590's own summary invites that reading by quoting
+"0.88 mm on the real 39.65 mm envelope" as though it were a finding rather than a
+rule violation.
+
+Operative choice, stated as a decision rather than a discovery: **build to the rule
+as written (42.05) until the fab says the rule can be smaller.** If JLCPCB permits
+the stiffener flush and allows a ~0.9 mm conductor edge, 41.4 becomes legal — and
+at that point the number to re-derive is the *whole floor*, not just the width,
+because a smaller edge margin changes both axes.
+
 ---
 
 ## 2. Why Y grew: the supercap was the wrong part entirely
