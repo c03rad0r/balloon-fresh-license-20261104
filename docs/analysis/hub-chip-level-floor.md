@@ -147,10 +147,15 @@ that is checked.
 - **No routing, no DRC, no gate sign-off.** These are rectangles from datasheet
   bodies. ADR-120 R3 requires your sign-off on a placement render before routing,
   and this is the input to that gate, not the gate.
-- **RF keep-outs are not modelled.** On a 41.4 × 34.6 board the F33's keep-out
-  covers most of the opposite face, which would invalidate part of the back-side
-  placement in panel B. **This is the largest unmodelled risk** and the next
-  measurement.
+- ~~**RF keep-outs are not modelled.** On a 41.4 × 34.6 board the F33's keep-out
+  covers most of the opposite face…~~ **WITHDRAWN 2026-11-28 — the constraint does
+  not exist.** The F33 datasheet has no keep-out rule, and the repo already recorded
+  that only the E28 has one (`route_v10_astar.py` B17). No E28 is in this part set,
+  so there are **zero** keep-outs to model. Evidence and reasoning:
+  `hub-rf-keepout-audit.md`. The real defect that audit found is that the **SMA
+  launches were placed 3.90 mm off any edge** — the `edge` flag was declared and
+  never enforced. Both are now on the bottom edge at y = 27.60; the outline is
+  unchanged at 14.32 cm².
 - **0.4 mm 4-layer manufacturability is unverified** (see §4).
 - Dev-board **height** is ignored; irrelevant to area, so no enclosure claim.
 - The bare MS5611 needs **thermal isolation**, not just a footprint — the earlier

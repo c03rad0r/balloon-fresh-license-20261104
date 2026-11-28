@@ -227,6 +227,9 @@ project python, not `/usr/bin/python3`.
 - Dev-board **height** is ignored. Both the C3 dev board and the RP2040-Zero are
   ~3-5 mm tall on 2.54 mm sockets, which matters for enclosure volume but not for
   area. No enclosure claim is made here.
-- RF keep-outs are not modelled. On a 50 x 50 board the F33's keep-out covers most
-  of the opposite face, which would invalidate part of the back-side suggestion.
-  **This is the largest unmodelled risk in the document.**
+- ~~RF keep-outs are not modelled. On a 50 x 50 board the F33's keep-out covers most
+  of the opposite face…~~ **WITHDRAWN 2026-11-28 — no such keep-out exists.** The F33
+  datasheet has no keep-out rule and the repo records that only the E28 has one
+  (`route_v10_astar.py` B17, which also records that treating the F33 courtyard as a
+  keep-out blocked every F33 net). See `hub-rf-keepout-audit.md`. The back-side
+  suggestion stands on area grounds; it is not invalidated by an RF rule.

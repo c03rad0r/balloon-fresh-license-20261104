@@ -1,0 +1,90 @@
+{
+ "W": 41.4,
+ "H": 34.6,
+ "front": [
+  {
+   "ref": "LoRa2021F33-2G4",
+   "x": 1.2,
+   "y": 1.2,
+   "w": 39.0,
+   "h": 21.0,
+   "edge": false
+  },
+  {
+   "ref": "MAX-M10S",
+   "x": 1.2,
+   "y": 23.7,
+   "w": 10.1,
+   "h": 9.7,
+   "edge": false
+  },
+  {
+   "ref": "power chain",
+   "x": 12.8,
+   "y": 23.7,
+   "w": 12.0,
+   "h": 5.0,
+   "edge": false
+  },
+  {
+   "ref": "SMA-433",
+   "x": 26.3,
+   "y": 27.6,
+   "w": 3.25,
+   "h": 7.0,
+   "edge": true
+  },
+  {
+   "ref": "SMA-2G4",
+   "x": 31.05,
+   "y": 27.6,
+   "w": 3.25,
+   "h": 7.0,
+   "edge": true
+  },
+  {
+   "ref": "MS5611-01BA03",
+   "x": 35.8,
+   "y": 23.7,
+   "w": 3.0,
+   "h": 5.0,
+   "edge": false
+  }
+ ],
+ "back": [
+  {
+   "ref": "RP2040-Zero",
+   "x": 1.2,
+   "y": 1.2,
+   "w": 23.5,
+   "h": 18.0,
+   "edge": false
+  },
+  {
+   "ref": "ESP32-C3-MINI-1",
+   "x": 26.2,
+   "y": 1.2,
+   "w": 13.2,
+   "h": 16.6,
+   "edge": false
+  },
+  {
+   "ref": "back passives",
+   "x": 1.2,
+   "y": 20.7,
+   "w": 20.0,
+   "h": 4.0,
+   "edge": false
+  },
+  {
+   "ref": "3.3F SCC",
+   "x": 22.7,
+   "y": 20.7,
+   "w": 7.0,
+   "h": 2.0,
+   "edge": false
+  }
+ ],
+ "edge_enforced": true,
+ "source": "hub-rf-keepout-and-edge-audit.py"
+}
