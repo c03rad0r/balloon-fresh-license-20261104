@@ -36,7 +36,14 @@ parts                                      = 13.5055 cm²
 gap, via, keep-out or escape route.** That is not a tight packing problem — it is
 impossible under any single-sided rectangle model.
 
-**Carry-forward envelope: 45.0 × 40.0 mm = 18.00 cm².** Reasoning:
+**Carry-forward envelope: 45.0 × 40.0 mm = 18.00 cm².**
+
+> **SUPERSEDED 2026-11-28.** This document reasons one-sided (it divides the full
+> part set by one usable interior). A two-sided placement at the same width needs
+> **41.4 × 37.99 = 15.73 cm²** with the real two-cell supercap bank — smaller than
+> either 17.24 or 18.00. See `hub-findings-supercap-correction.md`. The
+> consultant's supercap warning in this document was **correct and I had it
+> wrong**; its 104.9 % interior argument does not apply to two faces. Reasoning:
 
 - aggregate part occupancy **75.0 %** — inside the credible ceiling the consultant
   gives (75–80 %), not the impossible 92 %

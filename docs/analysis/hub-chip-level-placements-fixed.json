@@ -1,6 +1,6 @@
 {
  "W": 41.4,
- "H": 34.6,
+ "H": 37.99,
  "front": [
   {
    "ref": "LoRa2021F33-2G4",
@@ -29,7 +29,7 @@
   {
    "ref": "SMA-433",
    "x": 26.3,
-   "y": 27.6,
+   "y": 30.99,
    "w": 3.25,
    "h": 7.0,
    "edge": true
@@ -37,7 +37,7 @@
   {
    "ref": "SMA-2G4",
    "x": 31.05,
-   "y": 27.6,
+   "y": 30.99,
    "w": 3.25,
    "h": 7.0,
    "edge": true
@@ -69,7 +69,7 @@
    "edge": false
   },
   {
-   "ref": "back passives",
+   "ref": "passives",
    "x": 1.2,
    "y": 20.7,
    "w": 20.0,
@@ -77,14 +77,23 @@
    "edge": false
   },
   {
-   "ref": "3.3F SCC",
-   "x": 22.7,
-   "y": 20.7,
-   "w": 7.0,
-   "h": 2.0,
+   "ref": "C_CAP1 (SCC 3.3F radial)",
+   "x": 1.2,
+   "y": 26.2,
+   "w": 10.59,
+   "h": 10.59,
+   "edge": false
+  },
+  {
+   "ref": "C_CAP2 (SCC 3.3F radial)",
+   "x": 13.3,
+   "y": 26.2,
+   "w": 10.59,
+   "h": 10.59,
    "edge": false
   }
  ],
  "edge_enforced": true,
- "source": "hub-rf-keepout-and-edge-audit.py"
+ "note": "2 real AVX SCC 3.3F radial cells per ADR-006; H grew 34.60->37.99",
+ "source": "hub-findings-supercap-correction.md"
 }

@@ -8,8 +8,19 @@
 
 ## 0. The headline
 
-**The chip-level part set reaches 14.32 cm² — 29 % below v1 and 75 % below v11.**
-That is the area answer, and it holds.
+> **CORRECTED 2026-11-28 — the supercap was the wrong part class.** This study
+> sized the cell bank as a 7.00 × 2.00 mm SMD chip. The real part is an
+> AVX/KYOCERA **SCC radial-lead cylindrical cell** (Ø8 mm body, 20 mm case,
+> **standing**), plan area **10.59 × 10.59 mm** — a factor of 8 larger — and
+> **ADR-006 specifies two of them in series** (1.65 F @ 5.4 V). With the real
+> part the outline is **41.4 × 37.99 mm = 15.73 cm²**, not 14.32. Every figure
+> below that depends on the supercap is superseded by
+> `hub-findings-supercap-correction.md`. 14.32 cm² closes **only** if one cell is
+> used, which contradicts ADR-006.
+
+**The chip-level part set reaches 14.32 cm² with one (invented) cell, or
+15.73 cm² with the two real cells — 22 % below v1 and 73 % below v11.**
+The flex rejection below does not depend on this and still holds.
 
 **But the flex conclusion does not survive the same arithmetic.** The rigid islands
 come to **12.44 cm² on a 14.32 cm² board — 87 %.** The two biggest parts, before
