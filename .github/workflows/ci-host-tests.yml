@@ -16,7 +16,11 @@ on:
 
 jobs:
   host-tests:
-    runs-on: ubuntu-latest
+    # Pinned deliberately: ubuntu-latest moved to 26.04 ("resolute"), which no
+    # longer carries libmbedtls-dev / libcjson-dev, so every run failed at the
+    # dependency step with "Unable to locate package". 24.04 still ships them.
+    # Re-check the package names before bumping this back to ubuntu-latest.
+    runs-on: ubuntu-24.04
 
     steps:
       - uses: actions/checkout@v4
