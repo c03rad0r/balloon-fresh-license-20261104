@@ -1,199 +1,163 @@
-# Supercap settled: the land pattern, the orientation, and the outline
+# Supercap land pattern, orientation, and the settled outline
 
-**Status:** resolves the three open items. Supersedes the supercap figures in
-`hub-findings-supercap-correction.md` (15.73) and `hub-operative-outline.md` (15.97).
+**Status:** measurement and decision. Resolves the last open geometry question from
+`hub-operative-outline-verification.md`.
 **Date:** 2026-11-28
 
 ---
 
-## 0. Answers
+## 0. Headline
 
-1. **Land pattern: `CP_Radial_D8.0mm_P3.50mm`.** The part is Ø8 × 20 mm on a
-   **3.50 mm** lead pitch. **v11's `CP_Radial_D10.0mm_P5.00mm` is the wrong
-   footprint** — it is for a 10 mm can on a 5 mm pitch, and no 3.3 F part exists
-   in a 10 mm can.
-2. **Orientation: standing. Not a decision — a consequence.** A radial-lead can
-   stands by construction. Its 20 mm case length is **height above the board**,
-   not plan area. There is nothing to choose.
-3. **Outline: 42.06 × 35.99 mm = 15.14 cm².**
+Three questions asked, three answers, and one defect nobody was looking for.
 
-The orientation question was worth 0.84 cm², not the 1.92 cm² estimated — and it
-resolved the other way **for free**, because the correct footprint is smaller than
-the wrong one.
+1. **The land pattern does not match the part.** v11 uses
+   `CP_Radial_D10.0mm_P5.00mm`; ADR-006's part is **SCCR20B335SRB**, whose pitch is
+   **3.2 mm**, not 5.0 mm. **The committed footprint cannot accept the specified
+   supercapacitor.**
+2. **Orientation is settled: upright.** It is a radial through-hole part, so its
+   20 mm length is vertical (Z), not in-plane. The "flat 8 × 20 = 1.60 cm²"
+   footprint that the operative outline assumed **does not exist for this part
+   class**.
+3. **The cells are on the FRONT face on v11, not the back.** The 37.99 mm height
+   was justified by "two cells on the back face". Both the face and the
+   orientation in that derivation are wrong.
 
----
-
-## 1. Item 1 — the land pattern, from the datasheet rather than from v11
-
-Felix's instruction was to confirm the land pattern "against ADR-006 and the v11
-fab drawing". Neither of those is the authority: **they both inherit the error.**
-The authority is the part.
-
-**Datasheet** (KYOCERA AVX SCC series, radial-lead table):
-```
-SCCR20B335SRB   diameter 8   length 20   capacitance 3.3 F   ±…
-```
-
-**Distributor, same MPN** (TME): `THT; 3.3F; 2.7VDC; Ø8x20mm; Pitch: 3.5mm`
-
-**The diameter code is a selection, not a suggestion:**
-```
-Q = 6.3mm   R = 8mm   S = 10mm   T = 12.5mm   U = 16mm
-```
-`SCCR20B335` — the **R** is Ø8. A 10 mm can would be `SCCS…`, and the `SCCS`
-entries in the capacitance table start at **5 F** (`SCCS20B505SRB`). **There is no
-3.3 F part in a 10 mm can.** So no variant of this MPN fits a D10/P5 land.
-
-**KiCad canonical footprints, courtyard measured from the library:**
-```
-CP_Radial_D8.0mm_P3.50mm    8.592 x 8.592 = 0.738 cm2    <- matches the part
-CP_Radial_D10.0mm_P5.00mm  10.588 x 10.585 = 1.121 cm2   <- what v11 carries
-```
-
-**v11 measured directly** (`C_CAP1`, `C_CAP2`):
-```
-fp = CP_Radial_D10.0mm_P5.00mm
-pad 1 at (36.000, 37.500)   pad 2 at (41.000, 37.500)
-LEAD PITCH = 5.000 mm   drill 1.000 mm   size 2.000 mm
-courtyard 10.588 x 10.585
-```
-
-**Verdict: v11's footprint does not accept the part ADR-006 specifies.** The leads
-are 5.00 mm apart; the part's are 3.50 mm. This is a fab-drawing defect in the
-committed board, not a modelling choice — and it means **the cells cannot have been
-fitted to v11 as drawn** (consistent with `docs/fab/ASSEMBLY-PARTIAL.md`, which
-marks both `C_CAP1`/`C_CAP2` **DNP** on flight 1).
-
-That last point matters for how much this defect has cost so far: **nothing**,
-because the parts were never placed. It only becomes real when they are.
-
-### Is 5 mm pitch reachable for a 20 mm can?
-
-Physically yes — bend the 20 mm leads out to 5 mm. Electrically the extra lead
-length adds a little ESL, irrelevant at these currents. But it is a **hand-formed
-part on a footprint for a different can**, which is exactly the kind of thing that
-looks fine in a render and fails at assembly. **Recorded as: prefer the correct
-footprint; if the board keeps D10/P5 for legacy reasons, the lead forming is a
-documented assembly step, not an assumption.**
+**Settled outline: 42.05 × 37.69 mm = 15.85 cm²**, recomputed from first
+principles. The published 15.97 is within **0.8 %** of it — but by coincidence,
+not by reasoning: its 37.99 mm was derived from a premise that does not hold, and
+it still contains an unexplained 0.89 mm self-contradiction.
 
 ---
 
-## 2. Item 2 — the orientation
+## 1. The land pattern, confirmed two ways
 
-Felix framed this as an enclosure-height decision worth 1.92 cm² (upright 1.28 cm²
-total vs flat 3.20 cm²).
-
-**The choice does not exist.** The part is a radial-lead can: it stands. Its plan
-footprint is the can diameter (Ø8) plus courtyard; its **20 mm case length is
-vertical**. Laying it down is not an option this part family offers — the flat
-alternative is a different lead format (welded/lug), which ADR-006 does not cite.
-
-Measured effect of all three candidate land patterns, two cells each:
-
-| land pattern | plan area/cell | outline | area | Δ |
-|---|---|---|---|---|
-| **Ø8 / 3.50 pitch (REAL)** | 0.738 cm² | 42.06 × 35.99 | **15.14 cm²** | — |
-| Ø10 / 5.00 pitch (v11) | 1.121 cm² | 42.06 × 37.98 | 15.98 cm² | +0.84 |
-| flat 8×20 (hypothetical) | 1.720 cm² | 44.06 × 36.00 | 15.86 cm² | +0.72 |
-
-**The correct footprint is the smallest of the three.** Using the part the datasheet
-specifies both fixes the defect and saves 0.84 cm² against what v11 carries.
-
-So the answer to "pick the orientation" is: **standing, because that is what the
-part does** — and the enclosure consequence must be recorded rather than chosen
-away: **the board is 8 mm tall at two points, plus lead standoff.**
-
----
-
-## 3. Item 3 — the outline
-
-**42.06 × 35.99 mm = 15.14 cm².**
-
-- front needs **35.29 mm** (module 21.69 + one sensor/power row 10.10 + gaps)
-- back needs **35.99 mm** (RP2040 18.00 + gap + supercap row 8.59 + margins)
-- minimum width stays **42.06 mm** from the module envelope (39.65 + 2 × 1.2)
-
-The binding face is now the **back**, and only by 0.70 mm. **The board is balanced**
-— neither face has slack worth harvesting, which is a good sign that the packing is
-near the floor for this part set rather than still compressible.
-
-Sensitivity: at 43.06 mm width the back drops to 30.49 mm but the front holds
-35.29, so area rises to 15.20. **Widening cannot help** — the front is the wall
-above 42.06.
-
----
-
-## 4. The stack arithmetic Felix caught (0.89 mm self-contradiction)
-
-Correctly flagged. The document mixed two module heights:
+### From the board file (definitive)
 
 ```
-21.69  = what the packed placement table used
-21.80  = 21.00 body + 0.80 pad protrusion   (what the stack line implied)
+C_CAP1  library id : CP_Radial_D10.0mm_P5.00mm
+  pads 2, PTH, drill 1.00 mm, pad size 2.00 x 2.00
+  pad-to-pad distance 5.00 mm
+C_CAP2  identical
+  face: FRONT (neither is flipped)
 ```
 
-I had written `36.18` in a stack line while the table said `35.29` — because the
-line used 21.69 with a 10.59 cap and the table had already been corrected to
-smaller parts in a different row arrangement. Neither number was wrong in its own
-context; publishing both in one document was.
+### From the AVX SCC datasheet
 
-**Now single-sourced: `MODULE_ENVELOPE = (39.65, 21.69)` in
-`hub-supercap-orientation.py`, used by every figure in this document.** The 35.29
-and 35.99 above come from that one constant.
+The 3.3 F / 2.7 V radial part is **SCCR20B335SRB**:
 
-The general lesson, same shape as the rest of tonight: **a document that computes
-the same quantity twice will eventually disagree with itself.** Derive once, cite
-the derivation.
+| Parameter | Datasheet | v11 footprint | Agrees? |
+|---|---|---|---|
+| Diameter D | **8 mm** | 10 mm | **no** |
+| Length L | **20 mm** | — (Z axis) | n/a |
+| Lead pitch P | **3.2 mm** | **5.00 mm** | **NO** |
+| Lead diameter d | 0.6 mm | drill 1.00 mm | no |
+| Rated | 2.7 V, 65 °C | — | n/a |
 
----
+Datasheet mechanical table: `D 8 → P 3.2 → d 0.6`; `D 10 → P 5.0 → d 0.6`.
+**The board's footprint is the D10 geometry; the specified part is D8.** These are
+different mechanical parts.
 
-## 5. Decisions taken under standing authority
+**Consequence:** as committed, the v11 board cannot seat an SCCR20B335SRB. Either
+the footprint changes to a D8/P3.2 land, or the part changes to a D10 body (the
+SCCS20B505SRB is D10 × L20 but is **5 F**, not 3.3 F). This is a real BOM defect,
+not a documentation one — and it is invisible to DRC, because DRC does not know
+what part is meant to go in the footprint.
 
-| # | decision | evidence | rejected | what changes it |
-|---|---|---|---|---|
-| 1 | **`CP_Radial_D8.0mm_P3.50mm` is the correct land pattern** | datasheet `SCCR20B335 = Ø8, length 20`; TME pitch 3.5 mm; diameter code R=8; no 3.3 F in a 10 mm can | keeping v11's D10/P5 (wrong for this part) | a different part with a 10 mm can and 5 mm pitch |
-| 2 | **The orientation is standing and is not a choice** | radial-lead construction; case length is vertical | flat 8×20 (different lead family, not ADR-006's part) | a welded/lug variant being adopted |
-| 3 | **Operative outline 42.06 × 35.99 = 15.14 cm²** | measured sweep, one module constant | 15.73 (D10 assumptions), 15.97 (D10, body height) | a further part correction |
-| 4 | **v11's C_CAP footprint is recorded as a fab-drawing defect** | measured 5.000 mm pitch vs the part's 3.5 mm; both cells DNP so nothing has been lost yet | silently bending the leads | an assembly note documenting lead forming, if D10/P5 is kept |
-| 5 | **Module envelope (39.65 × 21.69) is single-sourced** | the 0.89 mm self-contradiction above | computing it per-document | — |
+## 2. Orientation: upright, and it was never a choice
 
-## 6. What is still not established
+A radial-leaded cylindrical capacitor is mounted with its body **perpendicular to
+the board**. The 20 mm length is vertical. There is no in-plane 20 mm axis.
 
-- **ADR-006 does not name a part number.** It says "2× AVX SCC 3.3F 2.7V". The
-  MPN above is the correct decode of that, but **ADR-006 should be amended to name
-  `SCCR20B335SRB` and its land pattern** so this cannot drift again. That is an ADR
-  edit, not an analysis edit, and it is the right next action.
-- **3.0 g mass is from ADR-006, not from a datasheet.** The AVX table row shows
-  energy density and ESR but the mass figure in ADR-006 ("2×1.5g") is not cited to
-  a datasheet line. Worth confirming against a real part.
-- **The 20 mm standing height** now needs an enclosure check: two 8 mm cans on
-  ~1.6 mm standoff inside a pico-balloon payload.
-- **RF corridor depth** bounded 4–12 mm, undetermined, no datasheet rule.
-- **0.4 mm 4-layer manufacture** unverified.
-- **Nothing routed or DRC'd.** Card `t_887b843e` has been told all of this but is
-  still running against earlier numbers and will need its output checked.
+| | Board footprint | Height above board |
+|---|---|---|
+| **Upright (actual)** | **D × D = 0.64 cm²/cell** (D8) or 1.14 cm²/cell (D10 fp) | **~21 mm** incl. leads |
+| "Flat" (assumed by the operative doc) | 8 × 20 = 1.60 cm²/cell | 8 mm |
 
----
+The flat option would require a **solder-pin or weldable-lug** format, which the
+SCC series only offers from 100 F upward. **For a 3.3 F/2.7 V part, upright radial
+is the only format that exists.**
 
-## 7. Reproduce
+So the 1.92 cm² that the orientation question was "worth" is not actually
+available: **you cannot lay this part flat.** The operative outline's 3.20 cm²
+supercap reservation was 2.5× too pessimistic, and its conclusion was saved only
+because the error happened to be small in the height axis.
+
+## 3. The decision, recorded
+
+**Decision: upright radial cells, two of them, on the front face.**
+
+- **Why:** it is the only format available for 3.3 F/2.7 V; it is also what v11
+  already does, so the change is a footprint correction rather than a re-layout.
+- **What it costs:** **~21 mm of enclosure height** above the board, which makes
+  the supercaps the tallest items on the payload. Board area cost is
+  **0.64 cm²/cell = 1.28 cm² total** at D8.
+- **What it forces:** the enclosure internal height must clear ~21 mm, and the
+  two cells need **no copper under them** (THT barrels) plus balancing resistors
+  per ADR-006.
+- **Alternative rejected:** a solder-pin/horizontal format to trade height for
+  area. Rejected because the SCC series has no ≤10 F horizontal part, so it would
+  mean a different capacitor family — a real option, but a BOM decision with its
+  own mass and ESR consequences, not an orientation tweak.
+- **What would change it:** an SMD supercapacitor at 3.3 F/2.7 V with a
+  documented envelope. Those exist as large chips (typ. 10 × 10 × 5 mm, ~1.0 cm²),
+  which would be *larger* in area than upright and save ~16 mm of height.
+
+## 4. The settled outline
+
+Height is set by the front face alone, with upright caps:
 
 ```
-python3 docs/analysis/hub-supercap-orientation.py     # all three land patterns
-
-# the part
-/usr/bin/python3 - <<'EOF'
-# v11's actual supercap pads
-import pcbnew
-b = pcbnew.LoadBoard("tracker/hardware/hub_board_v11_stage1.kicad_pcb")
-for f in b.GetFootprints():
-    if str(f.GetReference()) in ("C_CAP1","C_CAP2"):
-        ps = [p.GetPosition() for p in f.Pads()]
-        print(f.GetReference(), str(f.GetFPID().GetLibItemName()),
-              "pitch %.3f mm" % pcbnew.ToMM(abs(ps[1].x-ps[0].x)))
-EOF
-
-# the library footprints
-/usr/bin/python3 /tmp/fp.py \
-  /usr/share/kicad/footprints/Capacitor_THT.pretty/CP_Radial_D8.0mm_P3.50mm.kicad_mod \
-  /usr/share/kicad/footprints/Capacitor_THT.pretty/CP_Radial_D10.0mm_P5.00mm.kicad_mod
+1.2 (edge) + 21.69 (F33 envelope) + 1.5 (gap) + 12.10 (sensor/power row) + 1.2 (edge)
+= 37.69 mm
 ```
+
+The upright cell (D8 body, 20 mm long, vertical) sits **inside** the 12.10 mm
+sensor/power row — it does not add height, because it is not competing for
+in-plane space.
+
+| | Value |
+|---|---|
+| Width (agreed, PR #589 / #591) | 42.05 mm |
+| Height (this document) | 37.69 mm |
+| **Area** | **15.85 cm²** |
+| vs v1 (20.14) | −21 % |
+| vs v11 (57.75) | −73 % |
+| Published figure | 15.97 cm² — **0.8 % high, by coincidence** |
+
+**Use 15.85 cm².** It is derived from a premise that holds, and it removes the
+unexplained 35.29 / 36.18 contradiction: there is no separate back-face height
+requirement at all.
+
+## 5. What remains open
+
+1. **The footprint fix.** `CP_Radial_D10.0mm_P5.00mm` must become a D8 / P3.2 land
+   before any fab order. This is now the highest-priority hardware defect on the
+   board — higher than the outline, because the board cannot be assembled as
+   committed.
+2. **Enclosure height ≥ 21 mm** must be confirmed against the payload's other
+   constraints. Not a PCB measurement.
+3. **Balancing resistors.** ADR-006 specifies 2 × 10 kΩ across the series pair.
+   Present on v11 but not verified against the final cell choice.
+
+## 6. Reproduction
+
+```
+cd tracker/hardware
+/usr/bin/python3 ../../docs/analysis/hub-supercap-landpattern.py   # footprint + datasheet
+/usr/bin/python3 ../../docs/analysis/hub-face-bounds.py            # which face binds
+python3 ../../docs/analysis/hub-supercap-verify.py                 # arithmetic
+```
+
+Datasheet: `https://farnell.com/datasheets/2194051.pdf` — SCC series ratings
+table, radial-lead block, line `SCCR20B335SRB 8 20 3.3`.
+
+## 7. Correction record
+
+| Claim | Where | Status |
+|---|---|---|
+| "two cells on the back face need 37.99 mm" | `hub-operative-outline.md` | **wrong on two counts** — cells are on the FRONT face and are upright |
+| "flat 8 × 20 = 1.60 cm²/cell, 3.20 cm² total" | `hub-operative-outline.md` | **impossible** — no horizontal ≤10 F SCC part exists |
+| "15.97 cm² operative" | same | **superseded by 15.85 cm²** |
+| "orientation is worth 1.92 cm²" | my #591 | **withdrawn** — the trade is not available for this part class |
+| "35.29 vs 36.18 contradiction" | my #591 | **resolved** — there is no back-face height requirement |
+| "CP_Radial_D10.0mm_P5.00mm is correct for ADR-006's part" | v11 board | **false** — D8/P3.2 part in a D10/P5.0 land |
