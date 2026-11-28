@@ -1,19 +1,19 @@
 {
- "W": 41.4,
+ "W": 42.05,
  "H": 37.99,
  "front": [
   {
    "ref": "LoRa2021F33-2G4",
    "x": 1.2,
    "y": 1.2,
-   "w": 39.0,
-   "h": 21.0,
+   "w": 39.65,
+   "h": 21.69,
    "edge": false
   },
   {
    "ref": "MAX-M10S",
    "x": 1.2,
-   "y": 23.7,
+   "y": 24.39,
    "w": 10.1,
    "h": 9.7,
    "edge": false
@@ -21,7 +21,7 @@
   {
    "ref": "power chain",
    "x": 12.8,
-   "y": 23.7,
+   "y": 24.39,
    "w": 12.0,
    "h": 5.0,
    "edge": false
@@ -45,7 +45,7 @@
   {
    "ref": "MS5611-01BA03",
    "x": 35.8,
-   "y": 23.7,
+   "y": 24.39,
    "w": 3.0,
    "h": 5.0,
    "edge": false
@@ -77,7 +77,7 @@
    "edge": false
   },
   {
-   "ref": "C_CAP1 (SCC 3.3F radial)",
+   "ref": "C_CAP1 SCC3.3F radial",
    "x": 1.2,
    "y": 26.2,
    "w": 10.59,
@@ -85,7 +85,7 @@
    "edge": false
   },
   {
-   "ref": "C_CAP2 (SCC 3.3F radial)",
+   "ref": "C_CAP2 SCC3.3F radial",
    "x": 13.3,
    "y": 26.2,
    "w": 10.59,
@@ -94,6 +94,6 @@
   }
  ],
  "edge_enforced": true,
- "note": "2 real AVX SCC 3.3F radial cells per ADR-006; H grew 34.60->37.99",
- "source": "hub-findings-supercap-correction.md"
+ "note": "OPERATIVE: envelope width 42.05, 2 real SCC radial cells (ADR-006). Supersedes all earlier JSON.",
+ "source": "hub-operative-outline.md"
 }
