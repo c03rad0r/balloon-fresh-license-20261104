@@ -1,6 +1,19 @@
 # RF keep-out on a reduced hub: measured, and the claim refuted
 
-> **STATUS: ANALYSIS, NOT A DECISION RECORD.** No outline frozen, nothing ordered.
+> **STATUS: ANALYSIS, PARTLY SUPERSEDED — read
+> `hub-rf-keepout-correction.md` alongside this.**
+>
+> After this was merged, a parallel audit and a direct datasheet text scan
+> established that **the F33 datasheet contains no keep-out rule at all**. The
+> "6 mm corridor" in §2 below is therefore a **planning allowance, not a
+> specification**, and its 10–24 % cost is conditional on the antenna strategy
+> rather than a datasheet input. The conclusion that the keep-out does **not**
+> blanket the opposite face, and that the back-side placement is valid, stands.
+>
+> §4's width fork also stands, but is **conditional**: 41.4 mm is legal only if
+> the stiffener may run flush to the board edge. See the correction document.
+>
+> No outline is frozen and nothing is ordered.
 > This is the measurement the chip-level floor study named as "the largest
 > unmodelled risk".
 
