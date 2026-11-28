@@ -1,10 +1,10 @@
 {
- "W": 42.05,
- "H": 37.99,
+ "W": 42.06,
+ "H": 35.99,
  "front": [
   {
    "ref": "LoRa2021F33-2G4",
-   "x": 1.2,
+   "x": 1.21,
    "y": 1.2,
    "w": 39.65,
    "h": 21.69,
@@ -27,28 +27,28 @@
    "edge": false
   },
   {
-   "ref": "SMA-433",
+   "ref": "MS5611-01BA03",
    "x": 26.3,
-   "y": 30.99,
+   "y": 24.39,
+   "w": 5.0,
+   "h": 3.0,
+   "edge": false
+  },
+  {
+   "ref": "SMA-433",
+   "x": 32.8,
+   "y": 28.99,
    "w": 3.25,
    "h": 7.0,
    "edge": true
   },
   {
    "ref": "SMA-2G4",
-   "x": 31.05,
-   "y": 30.99,
+   "x": 37.55,
+   "y": 28.99,
    "w": 3.25,
    "h": 7.0,
    "edge": true
-  },
-  {
-   "ref": "MS5611-01BA03",
-   "x": 35.8,
-   "y": 24.39,
-   "w": 3.0,
-   "h": 5.0,
-   "edge": false
   }
  ],
  "back": [
@@ -77,23 +77,23 @@
    "edge": false
   },
   {
-   "ref": "C_CAP1 SCC3.3F radial",
+   "ref": "C_CAP1 SCC3.3F D8/P3.5",
    "x": 1.2,
    "y": 26.2,
-   "w": 10.59,
-   "h": 10.59,
+   "w": 8.592,
+   "h": 8.592,
    "edge": false
   },
   {
-   "ref": "C_CAP2 SCC3.3F radial",
-   "x": 13.3,
+   "ref": "C_CAP2 SCC3.3F D8/P3.5",
+   "x": 11.29,
    "y": 26.2,
-   "w": 10.59,
-   "h": 10.59,
+   "w": 8.592,
+   "h": 8.592,
    "edge": false
   }
  ],
  "edge_enforced": true,
- "note": "OPERATIVE: envelope width 42.05, 2 real SCC radial cells (ADR-006). Supersedes all earlier JSON.",
- "source": "hub-operative-outline.md"
+ "note": "OPERATIVE: 42.06x35.99=15.14cm2. CP_Radial_D8.0mm_P3.50mm, 2 cells. Supersedes all earlier JSON.",
+ "source": "hub-supercap-settled.md"
 }

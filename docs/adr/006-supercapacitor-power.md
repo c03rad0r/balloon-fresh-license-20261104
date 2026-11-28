@@ -47,10 +47,29 @@ Alle 4 Wings in SERIES geschaltet:
 - 4 Wings in Serie = 6.0V Gesamt
 
 ### Supercapacitors
+
 - **AVX SCC Serie**: 2x 3.3F, 2.7V in Serie
 - Effektiv: 1.65F @ 5.4V
 - Gewicht: 2x 1.5g = 3.0g
 - Balancing: 2x 10kOhm Parallel-Widerstaende (verhindern Ueberladung eines Caps)
+
+**Teilenummer und Land Pattern (AMENDED 2026-11-28 — siehe unten).**
+- **MPN: `SCCR20B335SRB`** (KYOCERA AVX SCC, radial lead, 3.3 F / 2.7 V).
+  Dekodiert aus dem Durchmesser-Code: `R` = Ø8 mm; `20` = 20 mm Gehäuselänge;
+  `335` = 3.3 F. Distributor bestätigt: `THT; 3.3F; 2.7VDC; Ø8x20mm; Pitch: 3.5mm`.
+- **Land Pattern: `CP_Radial_D8.0mm_P3.50mm`** — 8.592 × 8.592 mm Courtyard,
+  0.738 cm² pro Zelle.
+- **Der Zylinder STEHT.** Die 20 mm Gehäuselänge ist Höhe über der Platine, keine
+  Grundfläche. Die Grundfläche ist der Ø8-Kreis plus Courtyard.
+- **Nicht `CP_Radial_D10.0mm_P5.00mm`.** Dieses Footprint steht auf
+  `hub_board_v11_stage1` (gemessen: 5.000 mm Rastermaß, 1.00 mm Bohrung) und passt
+  nicht zu diesem Bauteil — es ist für einen 10 mm Becher mit 5 mm Raster, und es
+  gibt **kein** 3.3 F-Bauteil im 10 mm Becher (die `SCCS`-Reihe beginnt bei 5 F).
+
+**Warum diese Ergänzung:** dieser ADR nannte eine Kapazität, aber keine Teilenummer.
+Ohne Teilenummer war das Land Pattern frei interpretierbar, und v11 hat es falsch
+interpretiert. Ein Wert ist keine Bestellnummer. Die Messung und die Folgen stehen
+in `docs/analysis/hub-supercap-settled.md`.
 
 ### LDO Regler
 - **TPS7A02 3.3V**: Ultra-Low IQ (25 nA!)
