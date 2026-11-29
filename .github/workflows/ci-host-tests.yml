@@ -258,3 +258,43 @@ jobs:
             --require test_native_origin_and_asymmetric_pad_anchor \
             --require test_each_reversed_diode_fails \
             --require test_native_bypass_polarity
+
+      # ---------------------------------------------------------------------
+      # THT SOLDER-ACCESS GATE -- BLOCKING. Do not add continue-on-error.
+      #
+      # WHY: a through-hole part's body occupies one face; its joints are made on
+      # the other. If another footprint's body sits over those pads on the solder
+      # face, the joint cannot be reached with an iron. NO KICAD RULE EXPRESSES
+      # THIS: courtyards_overlap is a PER-FACE comparison, so a back-side supercap
+      # and a front-side module are never compared and the board reports zero
+      # overlaps while a pad is 100% buried.
+      #
+      # That is exactly how two supercaps reached a layout with every pad hidden
+      # while every count-based gate was green. Found by the operator asking
+      # "can we actually solder these?", not by any check.
+      #
+      # BLOCKING ON PURPOSE, unlike the pad audit above: that one is non-blocking
+      # because the canonical board has 8 known errors. This gate passes on both
+      # boards that exist today, so there is no backlog to grandfather -- and a
+      # hidden solder joint is not a cosmetic defect.
+      #
+      # FAIL CLOSED: the assertion step below requires all 9 cases to have RUN and
+      # passed. A skip (no pcbnew) is a missing check, not a pass.
+      - name: THT solder-access gate (blocking)
+        run: |
+          /usr/bin/python3 -m pytest tests/test_tht_solder_access.py -v --tb=short \
+            --junitxml="$RUNNER_TEMP/tht-solder-access.xml"
+
+      - name: Assert the THT solder-access checks actually ran
+        run: |
+          /usr/bin/python3 scripts/assert_board_checks_ran.py \
+            "$RUNNER_TEMP/tht-solder-access.xml" \
+            --require test_the_board_that_shipped_broken_is_caught \
+            --require test_the_board_that_fixed_it_passes \
+            --require test_caps_are_solderable_on_the_good_board \
+            --require test_npth_mounting_holes_are_not_counted \
+            --require test_pad_at_circle_bbox_corner_is_not_covered \
+            --require test_pad_under_the_circle_centre_is_covered \
+            --require test_body_is_the_largest_circle_not_the_pin1_marker \
+            --require test_impossible_requires_both_faces_covered \
+            --require test_refuses_rather_than_passing_without_pcbnew
