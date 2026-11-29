@@ -1,5 +1,14 @@
 # Supercap land pattern: fixed, and the board re-verified
 
+> **SUPERSEDED 2026-11-29 by `hub-supercap-land-resolved.md`.** This document chose
+> `CP_Radial_D8.0mm_P3.50mm` as "the nearest canonical KiCad part", relying on
+> 0.3 mm of lead splay on a 0.6 mm lead. The exact land
+> `CP_Radial_D8.0mm_P3.20mm_SCC` (pitch 3.200, drill 0.700) was already on master
+> when this merged, so the "KiCad has none" premise had expired. The board has been
+> swapped to P3.20 and re-verified from disk (sha256 `15917fdd617e`). **The 3.50
+> land stays in the tree only as a forbidden substitution; the gate
+> `check_footprint_matches_part.py` rejects it.**
+
 **Status:** fix applied to a derived board. The v11 board file is NOT modified.
 **Date:** 2026-11-28
 **Supersedes:** the supercap finding in `hub-supercap-settled.md` §2 (the diagnosis

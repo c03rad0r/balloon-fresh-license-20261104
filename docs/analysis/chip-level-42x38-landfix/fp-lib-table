@@ -1,0 +1,6 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "chip_level")(type "KiCad")(uri "${KIPRJMOD}/../../../tracker/hardware/footprints/chip_level.pretty")(options "")(descr "Chip-level placement footprints extracted from the board — see docs/analysis/extract_chip_level_lib.py"))
+  (lib (name "scc")(type "KiCad")(uri "${KIPRJMOD}/../../../tracker/hardware/footprints/scc")(options "")(descr "KYOCERA AVX SCC supercapacitor land, D8/P3.20/d0.70 per TDS-SC-0001 Rev 11"))
+  (lib (name "f33")(type "KiCad")(uri "${KIPRJMOD}/../../../tracker/hardware/footprints/f33")(options "")(descr "NiceRF LoRa2021F33-2G4 module"))
+)

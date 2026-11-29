@@ -1,0 +1,165 @@
+(footprint "MS5611_01BA03"
+		(layer "F.Cu")
+		(uuid "792273f0-f87f-4b6e-8b2b-8c1da20147e7")
+		(at 37.3 26.89)
+		(descr "TE MS5611-01BA03 barometric pressure sensor, QFN 5.0x3.0mm, 8 pads. Source: MS5611-01BA03 datasheet p15-16 recommended land pattern")
+		(property "Reference" "U4"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(uuid "a56c865c-b2f2-4523-87e8-9ed9acf1a855")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "Value" "MS5611_01BA03"
+			(at 0 0 0)
+			(layer "F.Fab")
+			(uuid "fc854266-56f8-4dc1-a105-c52312eec629")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 0 0 0)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "1dbcd475-161d-4439-896f-0d6290dfc1b2")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 0 0 0)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "c30eb3a7-c7aa-4e25-9540-2df08a62dc8b")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
+		(attr smd)
+		(fp_rect
+			(start -2.6 -1.6)
+			(end 2.6 1.6)
+			(stroke
+				(width 0.12)
+				(type default)
+			)
+			(fill no)
+			(layer "F.SilkS")
+			(uuid "ecf13c0b-52ec-46c0-8319-01635aae5544")
+		)
+		(fp_rect
+			(start -2.75 -1.75)
+			(end 2.75 1.75)
+			(stroke
+				(width 0.05)
+				(type default)
+			)
+			(fill no)
+			(layer "F.CrtYd")
+			(uuid "ebfc294b-e8c1-48dd-8ed1-16f294242466")
+		)
+		(fp_rect
+			(start -2.5 -1.5)
+			(end 2.5 1.5)
+			(stroke
+				(width 0.1)
+				(type default)
+			)
+			(fill no)
+			(layer "F.Fab")
+			(uuid "4e441d77-5970-4032-8e48-af0c3da73cbd")
+		)
+		(fp_text user "U4"
+			(at 0 -2.3 0)
+			(layer "F.SilkS")
+			(uuid "12a76244-5c23-4006-9343-e7c77d9cb6de")
+			(effects
+				(font
+					(size 0.8 0.8)
+					(thickness 0.12)
+				)
+			)
+		)
+		(fp_text user "MS5611_01BA03"
+			(at 0 2.3 0)
+			(layer "F.Fab")
+			(uuid "0a8efe50-43b7-4f8a-8717-31171eb73a4c")
+			(effects
+				(font
+					(size 0.7 0.7)
+					(thickness 0.1)
+				)
+			)
+		)
+		(pad "1" smd rect
+			(at -1.875 -2.35)
+			(size 0.6 0.3)
+			(layers "F.Cu" "F.Mask" "F.Paste")
+			(thermal_bridge_angle 45)
+			(uuid "7e9df0b2-ddb6-421f-a2a9-3e69c0994e43")
+		)
+		(pad "2" smd rect
+			(at -0.625 -2.35)
+			(size 0.6 0.3)
+			(layers "F.Cu" "F.Mask" "F.Paste")
+			(thermal_bridge_angle 45)
+			(uuid "ad53d9eb-8381-45ea-ad0b-10b6e3f11a94")
+		)
+		(pad "3" smd rect
+			(at 0.625 -2.35)
+			(size 0.6 0.3)
+			(layers "F.Cu" "F.Mask" "F.Paste")
+			(thermal_bridge_angle 45)
+			(uuid "4e76558a-54ac-433e-bd1a-ce31d769cf9d")
+		)
+		(pad "4" smd rect
+			(at 1.875 -2.35)
+			(size 0.6 0.3)
+			(layers "F.Cu" "F.Mask" "F.Paste")
+			(thermal_bridge_angle 45)
+			(uuid "1a966564-66eb-4c9f-8016-54f19e832d71")
+		)
+		(pad "5" smd rect
+			(at 1.875 2.35)
+			(size 0.6 0.3)
+			(layers "F.Cu" "F.Mask" "F.Paste")
+			(thermal_bridge_angle 45)
+			(uuid "3aca8283-5cd3-4b6c-8658-f70af345f06b")
+		)
+		(pad "6" smd rect
+			(at 0.625 2.35)
+			(size 0.6 0.3)
+			(layers "F.Cu" "F.Mask" "F.Paste")
+			(thermal_bridge_angle 45)
+			(uuid "d7c2ef1c-160d-4d1f-932e-ae1f7071efb7")
+		)
+		(pad "7" smd rect
+			(at -0.625 2.35)
+			(size 0.6 0.3)
+			(layers "F.Cu" "F.Mask" "F.Paste")
+			(thermal_bridge_angle 45)
+			(uuid "80f2220b-132d-4563-a5c5-64f272daacdc")
+		)
+		(pad "8" smd rect
+			(at -1.875 2.35)
+			(size 0.6 0.3)
+			(layers "F.Cu" "F.Mask" "F.Paste")
+			(thermal_bridge_angle 45)
+			(uuid "6fbbfe79-3e10-48f5-a9b7-d20f3708ec88")
+		)
+		(embedded_fonts no)
+	)
