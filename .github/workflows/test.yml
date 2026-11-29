@@ -37,6 +37,49 @@ jobs:
           --ignore=tests/test_tht_solder_access.py
 
       # ---------------------------------------------------------------------
+      # THT SOLDER-ACCESS GATE -- the check courtyards_overlap structurally
+      # cannot make.
+      #
+      # WHY: a radial through-hole part has its BODY on one face and its solder
+      # JOINTS on the other. courtyards_overlap is a PER-FACE rule, so a part on
+      # the front and a part on the back are never compared at all. Measured on
+      # this project 2026-11-29: on the 42x38 candidate board both C_CAP1 pads
+      # sat entirely inside the body of U3 (MAX-M10S) on the front, C_CAP2's pads
+      # under D_BP3, and J_HUB_PV pads 1/2/5 under U7 and C_MON -- while DRC
+      # reported ZERO courtyard overlaps. The board was unbuildable at the bench.
+      #
+      # NOT SKIPPABLE ON PURPOSE. The gate parses .kicad_pcb as S-expression text
+      # with the standard library only, so it needs no KiCad bindings and cannot
+      # degrade to a no-op for a missing dependency. Exit codes are distinct:
+      #   0 = every plated through-hole pad clear of other parts' bodies
+      #   1 = at least one IMPOSSIBLE (a body covers a pad)
+      #   2 = REFUSED (unreadable) -- never reported as a pass
+      #
+      # It audits the CURRENT board that the placement work produces. The
+      # superseded 42x38 board still carries the original defect; rather than a
+      # permanent red, it is pinned as the RED control in
+      # tests/test_tht_access.py, where it proves the gate can fail.
+      - name: THT solder-access gate (blocking)
+        run: |
+          set -euo pipefail
+          board=docs/analysis/chip-level-42x46-landfix/hub_chip_level_42x46_full.kicad_pcb
+          if [ ! -f "$board" ]; then
+            echo "tht-gate: $board not present -- nothing to audit (not a pass for any other board)"
+            exit 0
+          fi
+          echo "tht-gate: $board"
+          python3 tracker/hardware/tht_access.py "$board" || {
+            echo ""
+            echo "tht-gate: FAILED. A through-hole part cannot be soldered."
+            echo "tht-gate: fix by moving the blocking part off the joint face,"
+            echo "tht-gate: or by placing all THT parts before any SMD part."
+            exit 1
+          }
+
+      - name: THT gate self-test (proves the gate CAN fail)
+        run: python -m pytest tests/test_tht_access.py -v
+
+      # ---------------------------------------------------------------------
       # PAD AUDIT -- the checks count-based gates structurally cannot make.
       #
       # WHY: tests/test_netlist_integrity.py checks FOOTPRINT COUNTS and REFERENCE DESIGNATORS, never PAD

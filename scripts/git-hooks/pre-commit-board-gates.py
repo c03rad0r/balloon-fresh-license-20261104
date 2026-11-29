@@ -73,6 +73,50 @@ TRIGGERS = (".kicad_pcb", ".kicad_sch", ".kicad_mod", "v10_pinmap.reg", "OPEN-IT
 touching = [f for f in staged if f.endswith(TRIGGERS) or any(t in f for t in TRIGGERS[3:])]
 
 # ---------------------------------------------------------------------------------------------
+# THT SOLDER-ACCESS GATE (2026-11-29). The class of defect no other gate in this repo can see.
+#
+# WHY: a radial through-hole part has its BODY on one face and its solder JOINTS on the OTHER,
+# because the lead passes straight through. So the thing that decides whether a part can be
+# assembled is not its own courtyard -- it is what occupies the FAR face at each pad.
+#
+# kicad-cli DRC cannot catch it. `courtyards_overlap` is a PER-FACE rule, so a part on the front
+# and a part on the back are never compared at all. Measured on the 42x38 candidate board
+# 2026-11-29: both C_CAP1 pads sat entirely inside the BODY of U3 (MAX-M10S) on the front,
+# C_CAP2's pads under D_BP3, and J_HUB_PV pads 1/2/5 under U7 and C_MON -- while DRC reported
+# ZERO courtyard overlaps. The board could not be soldered and every gate passed it. The question
+# "is the face opposite the part's own face clear?" was simply never asked by any tool.
+#
+# It runs on every staged .kicad_pcb, uses stdlib text parsing only, and CANNOT refuse for a
+# missing KiCad -- so unlike the DRC gates above it never has to be bypassed on a machine without
+# kicad-cli. Exit 1 blocks the commit; exit 2 (unreadable) also blocks, because "I could not read
+# it" is not a pass.
+THT_BOARDS = [f for f in staged if f.endswith(".kicad_pcb")]
+if THT_BOARDS:
+    THT_GATE = os.path.join(REPO, "tracker", "hardware", "tht_access.py")
+    if not os.path.exists(THT_GATE):
+        print("board-gates: REFUSED -- tracker/hardware/tht_access.py is missing, so the THT")
+        print("    solder-access gate cannot run. A gate that cannot run must never look green.")
+        sys.exit(1)
+    tht_fail = 0
+    for board in THT_BOARDS:
+        if not os.path.exists(board):
+            print(f"board-gates: {board} is deleted in this commit -- THT gate skipped for it")
+            continue
+        print(f"board-gates: THT solder-access -- {board}")
+        r = subprocess.run([sys.executable, THT_GATE, board], capture_output=True, text=True)
+        if r.returncode != 0:
+            print(r.stdout)
+            print(r.stderr)
+            tht_fail = 1
+    if tht_fail:
+        print("board-gates: FAIL THT SOLDER ACCESS -- a through-hole part cannot be soldered.")
+        print("    A radial cap/header has its body on one face and its joints on the OTHER.")
+        print("    Move whatever covers the joint face, or place every THT part BEFORE any SMD")
+        print("    part so its far-face access is reserved while space still exists.")
+        sys.exit(1)
+    print("board-gates: THT solder-access gate passes")
+
+# ---------------------------------------------------------------------------------------------
 # ROOT LAYOUT GATE (2026-10-25). The repository root accumulates loose one-off scripts. It had
 # 23 of them before pr/root-file-tidy: 19 v10 probes/renderers, a poisoned board and a KiCad
 # scratch project -- and two of them were INVOKED BY PATH from tracker/hardware/, so the clutter
