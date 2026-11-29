@@ -10,6 +10,20 @@
 
 Three questions asked, three answers, and one defect nobody was looking for.
 
+1. **Land pattern: `CP_Radial_D8.0mm_P3.20mm_SCC`** (built, in this repo).
+   ~~`CP_Radial_D8.0mm_P3.50mm`~~ — **CORRECTED 2026-11-28: pitch is 3.2 mm, not
+   3.50.** The 3.50 figure came from a distributor listing; the manufacturer's
+   mechanical table (AVX TDS-SC-0001 Rev 11) gives D=8 → P=3.2, d=0.6. A land
+   pattern must be built from the mechanical table, never a distributor page.
+   See `hub-supercap-land-pattern-fix.md`. The part is Ø8 × 20 mm on a
+   **3.20 mm** lead pitch. **v11's `CP_Radial_D10.0mm_P5.00mm` is the wrong
+   footprint** — it is for a 10 mm can on a 5 mm pitch, and no 3.3 F part exists
+   in a 10 mm can.
+2. **Orientation: standing. Not a decision — a consequence.** A radial-lead can
+   stands by construction. Its 20 mm case length is **height above the board**,
+   not plan area. There is nothing to choose.
+3. **Outline: 42.06 × 35.99 mm = 15.14 cm².**
+
 1. **The land pattern does not match the part.** v11 uses
    `CP_Radial_D10.0mm_P5.00mm`; ADR-006's part is **SCCR20B335SRB**, whose pitch is
    **3.2 mm**, not 5.0 mm. **The committed footprint cannot accept the specified
