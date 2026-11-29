@@ -75,8 +75,25 @@ def load_footprint(pretty_dir, name):
     return dict(pitch=pitch, drill=drill, cw=cw, ch=ch)
 
 
+def pcbnew_available():
+    r = subprocess.run(["/usr/bin/python3", "-c", "import pcbnew"],
+                       capture_output=True, text=True)
+    return r.returncode == 0
+
+
 def main():
     fails = []
+
+    # A gate that cannot run must REFUSE. CI runs without KiCad; reporting "missing
+    # file" there would look like a footprint problem instead of a missing toolchain,
+    # and reporting PASS would be a vacuous green.
+    if not pcbnew_available():
+        print("REFUSED: cannot import pcbnew (KiCad python bindings) under the "
+              "interpreter this gate used to load footprints.")
+        print("         This gate compares lands to datasheet data and needs the loader.")
+        print("         Refusing rather than passing.")
+        print("RESULT: REFUSED")
+        return 2
 
     # POSITIVE CONTROL: a gate that cannot fail is not a gate. Setting
     # FOOTPRINT_GATE_CONTROL=1 swaps the registry to the v11 footprint, which MUST

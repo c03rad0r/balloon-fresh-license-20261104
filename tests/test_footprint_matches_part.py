@@ -34,8 +34,27 @@ def run(env_control=False):
     return subprocess.run([sys.executable, GATE], capture_output=True, text=True, env=env)
 
 
+def _pcbnew_available():
+    """pcbnew is a distro-python module; the CI 'Tests' job does not have KiCad.
+
+    A gate that cannot run must REFUSE, not pass -- so the gate exits 2, and this
+    test asserts the refusal is explicit rather than treating it as a match.
+    """
+    r = subprocess.run(["/usr/bin/python3", "-c", "import pcbnew"],
+                       capture_output=True, text=True)
+    return r.returncode == 0
+
+
 def test_gate_passes_on_the_correct_land_pattern():
     r = run()
+    if not _pcbnew_available():
+        # no KiCad here: the gate must refuse, and say so
+        assert r.returncode == 2, (
+            "pcbnew is unavailable, so the gate must exit 2 (cannot run), "
+            "not %d. A gate that cannot run must never report a match.\n%s"
+            % (r.returncode, r.stdout))
+        assert "RESULT: REFUSED" in r.stdout, r.stdout
+        return
     assert r.returncode == 0, (
         "the registered footprint does not match its datasheet part.\n"
         "stdout:\n%s\nstderr:\n%s" % (r.stdout, r.stderr))
@@ -44,6 +63,9 @@ def test_gate_passes_on_the_correct_land_pattern():
 
 def test_gate_rejects_the_v11_footprint():
     """Positive control: the D10/P5.00 land must be refused."""
+    if not _pcbnew_available():
+        # the control needs the loader; the refusal path is covered above
+        return
     r = run(env_control=True)
     assert r.returncode == 1, (
         "the gate accepted a footprint whose pitch is 1.80 mm wrong -- "
