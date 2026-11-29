@@ -13,13 +13,27 @@ unbuildable. Eight area figures and nine PRs later, the fix is this check.
 THE RULE: never compare a footprint to another footprint. Compare it to the
 datasheet's mechanical table, keyed by MPN.
 
-Run:  /usr/bin/python3 docs/analysis/check_footprint_matches_part.py
-Exit: 0 all registered parts match, 1 on any mismatch, 2 if a check could not run.
+MEASUREMENT, NOT REFUSAL. The gate prefers pcbnew and falls back to a stdlib
+S-expression parse (footprint_textparse.py) when pcbnew is absent -- which is the
+case in CI. An earlier version refused there, reporting
+
+    FAIL  footprint could not be loaded (check cannot run => refuse)
+
+on every PR while proving nothing: a VACUOUS FAILURE, the mirror of the vacuous
+green this repo already forbids. A .kicad_mod is text; pitch and drill parse
+exactly. The test suite asserts the two methods agree to 1e-6 on pitch and drill,
+and that the RED control fails on BOTH paths.
+
+Exit: 0 all registered parts match, 1 on any mismatch, 2 only if the footprint file
+      is genuinely unreadable by both methods.
 """
 import math
 import os
 import subprocess
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from footprint_textparse import parse_footprint, COURTYARD_TOL  # noqa: E402
 
 # docs/analysis/<this file> -> repo root is two levels up. Asserted, not assumed:
 # a wrong anchor silently turns every check into "file missing".
@@ -76,24 +90,48 @@ def load_footprint(pretty_dir, name):
 
 
 def pcbnew_available():
-    r = subprocess.run(["/usr/bin/python3", "-c", "import pcbnew"],
-                       capture_output=True, text=True)
-    return r.returncode == 0
+    """Can THIS interpreter import pcbnew?
+
+    Probing a hardcoded /usr/bin/python3 was measured to lie: running the gate under
+    a venv python with no KiCad still reported "measured via pcbnew", because the
+    probe found KiCad under a DIFFERENT interpreter and the loader subprocess then
+    used that one too. The gate must report the path it actually used, or the CI
+    fallback is never exercised and nobody finds out it is broken.
+    """
+    try:
+        import pcbnew  # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
+def load_footprint_any(path):
+    """Measure a .kicad_mod by the best available means.
+
+    Prefers pcbnew (the real loader). Falls back to the stdlib S-expression parse
+    when pcbnew is absent -- CI has no KiCad, and refusing there produced a VACUOUS
+    FAILURE that red-lit every PR while proving nothing. A .kicad_mod is text;
+    pitch and drill parse exactly.
+
+    Returns (measurements, method) or (None, reason).
+    """
+    if pcbnew_available():
+        pretty = os.path.dirname(path)
+        name = os.path.basename(path)[:-len(".kicad_mod")]
+        got = load_footprint(pretty, name)
+        if got is not None:
+            return got, "pcbnew"
+    try:
+        got = parse_footprint(path)
+    except Exception as exc:                      # malformed file: report, do not hide
+        return None, "text parse raised %s" % exc
+    if got is None:
+        return None, "no pads parsed"
+    return got, "text"
 
 
 def main():
     fails = []
-
-    # A gate that cannot run must REFUSE. CI runs without KiCad; reporting "missing
-    # file" there would look like a footprint problem instead of a missing toolchain,
-    # and reporting PASS would be a vacuous green.
-    if not pcbnew_available():
-        print("REFUSED: cannot import pcbnew (KiCad python bindings) under the "
-              "interpreter this gate used to load footprints.")
-        print("         This gate compares lands to datasheet data and needs the loader.")
-        print("         Refusing rather than passing.")
-        print("RESULT: REFUSED")
-        return 2
 
     # POSITIVE CONTROL: a gate that cannot fail is not a gate. Setting
     # FOOTPRINT_GATE_CONTROL=1 swaps the registry to the v11 footprint, which MUST
@@ -117,11 +155,14 @@ def main():
             fails.append((mpn, "file missing"))
             continue
 
-        got = load_footprint(pretty, name)
+        got, method = load_footprint_any(fp)
         if got is None:
-            print("    FAIL  footprint could not be loaded (check cannot run => refuse)")
-            fails.append((mpn, "unloadable"))
+            # ONLY a genuinely unreadable file lands here. "No pcbnew" does not,
+            # because the text parse covers that case.
+            print("    FAIL  footprint could not be measured (%s)" % method)
+            fails.append((mpn, "unmeasurable"))
             continue
+        print("    measured via %s" % method)
 
         ok = True
         dp = abs(got["pitch"] - spec["pitch"])
@@ -142,8 +183,11 @@ def main():
                   % (got["drill"], spec["lead_d"], lo, hi))
             ok = False
 
-        # courtyard must contain the can
-        need = spec["body_d"]
+        # courtyard must contain the can. Tolerance absorbs the pcbnew-vs-text
+        # convention difference (pcbnew expands courtyard graphics by stroke), which
+        # is ~0.09 mm and is documented in footprint_textparse.py. The check is not
+        # sensitive at this scale: the question is "does it contain a D8 can".
+        need = spec["body_d"] - COURTYARD_TOL
         if got["cw"] >= need and got["ch"] >= need:
             print("    pass  courtyard %.2f x %.2f  (contains D%.1f body)"
                   % (got["cw"], got["ch"], need))

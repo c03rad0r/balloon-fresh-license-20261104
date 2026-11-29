@@ -47,14 +47,6 @@ def _pcbnew_available():
 
 def test_gate_passes_on_the_correct_land_pattern():
     r = run()
-    if not _pcbnew_available():
-        # no KiCad here: the gate must refuse, and say so
-        assert r.returncode == 2, (
-            "pcbnew is unavailable, so the gate must exit 2 (cannot run), "
-            "not %d. A gate that cannot run must never report a match.\n%s"
-            % (r.returncode, r.stdout))
-        assert "RESULT: REFUSED" in r.stdout, r.stdout
-        return
     assert r.returncode == 0, (
         "the registered footprint does not match its datasheet part.\n"
         "stdout:\n%s\nstderr:\n%s" % (r.stdout, r.stderr))
@@ -62,16 +54,54 @@ def test_gate_passes_on_the_correct_land_pattern():
 
 
 def test_gate_rejects_the_v11_footprint():
-    """Positive control: the D10/P5.00 land must be refused."""
-    if not _pcbnew_available():
-        # the control needs the loader; the refusal path is covered above
-        return
+    """Positive control: the D10/P5.00 land must be refused.
+
+    Runs on BOTH paths. The text parse must catch the same defect as pcbnew, or the
+    CI fallback is decorative.
+    """
     r = run(env_control=True)
     assert r.returncode == 1, (
         "the gate accepted a footprint whose pitch is 1.80 mm wrong -- "
         "it is not checking pitch.\nstdout:\n%s" % r.stdout)
     assert "FAIL" in r.stdout
     assert "pitch" in r.stdout.lower()
+
+
+def test_text_parse_agrees_with_pcbnew():
+    """The fallback must measure the same land as the real loader.
+
+    pcbnew expands courtyard graphics by stroke, so courtyard is compared with a
+    tolerance; PITCH AND DRILL must agree EXACTLY, because those are the numbers
+    that decide whether a part seats.
+    """
+    sys.path.insert(0, os.path.join(REPO, "docs", "analysis"))
+    from footprint_textparse import parse_footprint
+
+    fp = os.path.join(REPO, "tracker", "hardware", "footprints", "scc",
+                      "CP_Radial_D8.0mm_P3.20mm_SCC.kicad_mod")
+    text = parse_footprint(fp)
+    assert text is not None, "text parser returned nothing"
+
+    if not _pcbnew_available():
+        # cannot cross-check without the authority; still assert the datasheet values
+        assert abs(text["pitch"] - 3.20) < 1e-6, text
+        assert abs(text["drill"] - 0.70) < 1e-6, text
+        return
+
+    code = (
+        "import pcbnew\n"
+        "f=pcbnew.FootprintLoad(%r,'CP_Radial_D8.0mm_P3.20mm_SCC')\n"
+        "ps=[p.GetPosition() for p in f.Pads()]\n"
+        "import math\n"
+        "print('%%.6f %%.6f'%%(math.hypot(pcbnew.ToMM(ps[1].x-ps[0].x),"
+        "pcbnew.ToMM(ps[1].y-ps[0].y)), pcbnew.ToMM(f.Pads()[0].GetDrillSize().x)))\n"
+        % os.path.dirname(fp))
+    r = subprocess.run(["/usr/bin/python3", "-c", code], capture_output=True, text=True)
+    pitch, drill = (float(x) for x in r.stdout.strip().splitlines()[-1].split())
+    assert abs(text["pitch"] - pitch) < 1e-6, (
+        "text pitch %.6f != pcbnew pitch %.6f" % (text["pitch"], pitch))
+    assert abs(text["drill"] - drill) < 1e-6, (
+        "text drill %.6f != pcbnew drill %.6f" % (text["drill"], drill))
 
 
 def test_correct_footprint_exists_and_is_not_a_kicad_standard():
