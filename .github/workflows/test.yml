@@ -79,6 +79,11 @@ jobs:
       - name: THT gate self-test (proves the gate CAN fail)
         run: python -m pytest tests/test_tht_access.py -v
 
+      # The RF handoff gate is NOT run here. It imports pcbnew, and this job has no KiCad,
+      # so it would REFUSE (correctly) rather than pass. It lives in pcb-pipeline, which
+      # installs KiCad 9 + kicad-symbols. Putting it here and silencing the failure would
+      # have been the same mistake as a gate that discards its stderr.
+      #
       # ---------------------------------------------------------------------
       # PAD AUDIT -- the checks count-based gates structurally cannot make.
       #

@@ -117,6 +117,67 @@ if THT_BOARDS:
     print("board-gates: THT solder-access gate passes")
 
 # ---------------------------------------------------------------------------------------------
+# RF HANDOFF GATE (2026-11-30). The operator's constraint: no laid-out RF copper, all RF work
+# handed off to purchased modules.
+#
+# WHY A GATE: measured on the routed base station, 2 RF-named nets carry 0 segments -- so the
+# board is RF-clean. But the same board has a radio module with all 18 pads UNWIRED. "No RF
+# lanes" is true and "the radio works" is not established, and a prose note cannot tell those
+# apart at commit time. The gate prints both.
+#
+# It also catches the defect that actually shipped this session: both SMA jacks hung 2.9 mm
+# off the outline because the packer anchored the footprint ORIGIN to the edge while the part
+# is a top-mount vertical jack whose BODY must sit on the board. The gate measures the body.
+#
+# pcbnew is required here (connector bodies and net tables are not reliably readable from the
+# S-expression alone for rotated/flipped parts), so a machine without KiCad python REFUSES
+# rather than passing -- same rule as every other gate in this file.
+RF_BOARDS = [f for f in staged if f.endswith(".kicad_pcb")]
+if RF_BOARDS:
+    RF_GATE = os.path.join(REPO, "tracker", "hardware", "rf_handoff.py")
+    if not os.path.exists(RF_GATE):
+        print("board-gates: REFUSED -- tracker/hardware/rf_handoff.py is missing, so the RF")
+        print("    handoff gate cannot run. A gate that cannot run must never look green.")
+        sys.exit(1)
+    # The gate imports pcbnew, so it must run under an interpreter that has it. Probe in the
+    # same order the router-agreement test uses, and REFUSE if none of them can import it --
+    # "no interpreter available" is not a pass, it is an inability to give a verdict.
+    rf_py = None
+    for cand in (os.path.expanduser("~/venvs/kicad/bin/python"), "/usr/bin/python3",
+                 sys.executable):
+        if not os.path.exists(cand):
+            continue
+        probe = subprocess.run([cand, "-c", "import pcbnew"], capture_output=True, text=True)
+        if probe.returncode == 0:
+            rf_py = cand
+            break
+    if rf_py is None:
+        print("board-gates: REFUSED -- no interpreter with pcbnew found, so the RF handoff")
+        print("    gate cannot read a board's connector bodies or net table.")
+        sys.exit(1)
+    rf_fail = 0
+    for board in RF_BOARDS:
+        if not os.path.exists(board):
+            print(f"board-gates: {board} is deleted in this commit -- RF gate skipped for it")
+            continue
+        print(f"board-gates: RF handoff -- {board}")
+        r = subprocess.run([rf_py, RF_GATE, board], capture_output=True, text=True)
+        for line in (r.stdout or "").splitlines():
+            if line.strip():
+                print("    " + line)
+        if r.returncode != 0:
+            if r.stderr:
+                print(r.stderr)
+            rf_fail = 1
+    if rf_fail:
+        print("board-gates: FAIL RF HANDOFF -- RF copper is laid out, or a connector cannot be mated.")
+        print("    Keep every RF path inside a purchased module (E28/LR2021/RFM96W/u-blox).")
+        print("    Mount the connector BODY fully on the board, within 2 mm of an edge.")
+        sys.exit(1)
+    print("board-gates: RF handoff gate passes")
+
+
+# ---------------------------------------------------------------------------------------------
 # ROOT LAYOUT GATE (2026-10-25). The repository root accumulates loose one-off scripts. It had
 # 23 of them before pr/root-file-tidy: 19 v10 probes/renderers, a poisoned board and a KiCad
 # scratch project -- and two of them were INVOKED BY PATH from tracker/hardware/, so the clutter

@@ -173,11 +173,39 @@ S-band airtime agreements and uptime guarantees, and the customer must accept
 Camera adds mass, needs attitude stabilisation, needs a tracking ground station to catch
 a burst. At 20 g this is not a serious option. Defer.
 
-### 3.6 Latency embargo / tiered release
+### 3.6 Latency embargo / tiered release — ADOPTED as the model
 
-Release delayed data free (credibility, academic goodwill, model-training market) and
-sell real-time. This is a legitimate and common model and it composes with everything
-above. Worth adopting as *policy* regardless of which product wins.
+Release delayed data free (credibility, academic goodwill, model-training market) and sell
+real-time. **This is the operator's chosen model** and it is the reasoning behind §5, so it
+is worth stating why it is the right shape rather than merely a permitted one.
+
+**It is what the established operators already do.** `[UNVERIFIED — to source from public
+filings and programme documents]` Spire, WindBorne and Planet-style operators sell
+low-latency access and allow a delayed or academic tier. The point of citing them is not
+prestige: it is that the tiered structure has survived contact with commercial buyers, which
+a novel structure has not.
+
+**It solves the four problems in §5.2 by construction, not by mitigation:**
+
+| problem with "pay me to stop publishing" | why the embargo does not have it |
+|---|---|
+| no price floor — non-payment just means publication | the buyer pays for a *window*, which has a computable value: how many decisions change in 14 days |
+| adverse selection — only the guilty want suppression | everyone knows publication is coming, so wanting a head start carries no signal |
+| commitments prove existence, not truth | provenance is still proven, but nothing rests on it being *secret* |
+| conflicts with the meteorological exemption | publishing remains the default and the data is eventually open — the mission reads as observation, not surveillance |
+
+**The one thing the embargo does that suppression cannot:** it monetises the *same* data
+repeatedly instead of once. A suppressed record is sold once to one buyer and then has no
+further value. An embargoed record is sold as a head start, then published free where it
+builds the credibility and citation record that makes the *next* sale easier. Suppression
+consumes the asset; embargo compounds it.
+
+**Where it is genuinely weaker, stated plainly.** The revenue ceiling is lower. Suppression
+could in principle extract a very large one-off payment from a highly motivated buyer; an
+embargo cannot, because the buyer always has the free option. The embargo trades a small
+chance of a large payment for a high chance of a modest, repeatable one. For a one-person
+operation with unpredictable launch cadence, the repeatable one is the only financeable
+shape — but it is a real trade, not a free win.
 
 ### 3.7 Grant / dual-use funding
 
