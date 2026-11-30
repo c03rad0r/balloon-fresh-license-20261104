@@ -176,7 +176,19 @@ jobs:
   # three real failures it was hiding had NEVER executed in CI. Running it here, with a
   # fail-closed assertion that the pcbnew tests did not skip, is what makes it a gate.
   pcb-pipeline:
-    runs-on: ubuntu-latest
+    # PINNED (2026-11-30). This job was `ubuntu-latest` while `host-tests` was pinned
+    # to ubuntu-24.04 (691e87d3), so it silently drifted onto a newer Ubuntu whose
+    # python3 is 3.14.4 -- and build_flight_sch.py exits 1 there, breaking GATE 6
+    # (generator determinism) and GATE 5 (pad coverage). Measured on run
+    # 46337960181: `python=Python 3.14.4`, `build exit=1/1`.
+    #
+    # Nothing noticed for the whole life of that drift because check_sch_gates.py was
+    # wired into neither this workflow nor the pre-commit hook (that is the defect the
+    # adjacent step fixes). An unpinned runner plus an uninvoked gate meant the
+    # breakage was invisible in both directions.
+    #
+    # Same class as 691e87d3, second instance in this file. `latest` is not a version.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
 
     steps:
@@ -185,11 +197,37 @@ jobs:
       - name: Install KiCad python bindings
         timeout-minutes: 8
         run: |
+          # Ubuntu 24.04 (noble) ships kicad 7.0.11 in its own archive; KiCad 9 needs
+          # the upstream PPA. MEASURED on run 46338845634: with a bare `apt install
+          # kicad` on 24.04, pcbnew is 7.0.11 and the version assert below fires.
+          #
+          # This is why the job sat on `ubuntu-latest`: that image is a newer Ubuntu
+          # whose archive HAS kicad 9 -- but whose python3 is 3.14.4, where
+          # build_flight_sch.py exits 1 (GATE 6/5). Neither image satisfies both
+          # requirements by default, so the environment is made explicit here:
+          # ubuntu-24.04 for python 3.12, KiCad 9 from the PPA for pcbnew.
+          # (Same trap the 81-kicad-headless role hit: noble ships 7.0.11.)
+          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends kicad
-          # The pipeline is written against KiCad 9 (see full_pipeline.py); an
-          # image resolving an older pcbnew must fail here, loudly.
+          sudo apt-get install -y --no-install-recommends kicad kicad-symbols kicad-footprints
+          # kicad-symbols IS REQUIRED, and `kicad-libraries` is NOT it. Measured on
+          # run 46339779555: kicad-libraries installs fine but is an empty
+          # meta-package (1184 B) and provides no files, so the assert below still
+          # fired. The real package is kicad-symbols (which puts
+          # /usr/share/kicad/symbols/Mechanical.kicad_sym in place -- confirmed here
+          # with `dpkg -S`). apt's own suggest list for kicad names kicad-symbols,
+          # not kicad-libraries, which is the giveaway.
+          #
+          # WHY IT MATTERS: build_flight_sch.py reads symbol definitions straight out
+          # of /usr/share/kicad/symbols (run 46339312963 died on
+          # FileNotFoundError: Mechanical.kicad_sym). `apt install kicad` does not
+          # ship them.
           /usr/bin/python3 -c "import pcbnew; v = pcbnew.Version(); print('pcbnew', v); assert v.startswith('9.'), v"
+          # Prove the libraries are really there -- the failure was a missing FILE,
+          # not an import, so an import check could never have caught it.
+          test -f /usr/share/kicad/symbols/Mechanical.kicad_sym || {
+            echo "FAIL: /usr/share/kicad/symbols incomplete (kicad-symbols missing)"; exit 1; }
+          echo "symbol libraries OK: $(ls /usr/share/kicad/symbols/*.kicad_sym | wc -l) files"
 
       - name: Run PCB pipeline gate tests
         run: |
@@ -298,3 +336,40 @@ jobs:
             --require test_body_is_the_largest_circle_not_the_pin1_marker \
             --require test_impossible_requires_both_faces_covered \
             --require test_refuses_rather_than_passing_without_pcbnew
+
+      # SCH-GATES (2026-11-30). check_sch_gates.py implements six gates -- net parity,
+      # node parity, netless-pad classification, pad coverage -- and was wired into
+      # NEITHER this workflow NOR the pre-commit hook. Measured on master 31c1ac6a:
+      # 0 references in .github/, 0 in scripts/. Code nobody runs cannot fail, so its
+      # silence proved nothing.
+      #
+      # This is the same defect as the footprint-land gate that hardcoded /usr/bin/python3
+      # and reported FAIL "could not be loaded" on every PR for weeks. A gate whose
+      # invocation is not wired is not a gate.
+      #
+      # NO ERC WAIVER IS ADDED. tracker/hardware/check_schematic_parity.py already owns
+      # ERC_OPEN_ITEMS and must remain the single source of truth for open ERC items.
+      #
+      # FAIL CLOSED: the assertion requires BOTH the literal success line AND that net
+      # parity was actually reached. A run that stopped early is not a pass.
+      - name: Schematic parity gates (blocking)
+        run: |
+          cd tracker/hardware/schematics/flight_board || {
+            echo "FAIL: schematic dir missing"; pwd; exit 1; }
+          echo "PWD=$(pwd)  python=$(/usr/bin/python3 -V 2>&1)  kicad-cli=$(command -v kicad-cli || echo MISSING)"
+          # `bash -e` aborts on a non-zero command substitution BEFORE rc can be
+          # captured, which silently discarded every diagnostic below and made this
+          # step fail with no output at all (measured on run 46337342612). Capture
+          # with -e suspended, then restore.
+          set +e
+          OUT=$(/usr/bin/python3 check_sch_gates.py 2>&1)
+          RC=$?
+          set -e
+          echo "$OUT"
+          echo "--- rc=$RC ---"
+          echo "$OUT" | grep -q "GATE 2: net parity" || {
+            echo "FAIL: the run stopped BEFORE net parity -- its silence is not a pass."; exit 1; }
+          echo "$OUT" | grep -q "ALL GATES PASS" || {
+            echo "FAIL: SCH-GATES did not report ALL GATES PASS (rc=$RC)."; exit 1; }
+          [ "$RC" -eq 0 ] || { echo "FAIL: SCH-GATES exited $RC."; exit 1; }
+          echo "SCH-GATES: net parity, node parity, netless pads, pad coverage all PASS"

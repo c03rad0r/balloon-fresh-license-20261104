@@ -76,6 +76,15 @@ def _gen():
     r = subprocess.run([sys.executable, os.path.join(HERE, "build_flight_sch.py")],
                        cwd=HERE, capture_output=True, text=True)
     if r.returncode != 0:
+        # NEVER swallow the reason. Measured on CI run 46337960181: this returned
+        # only the exit code, so the report said "generator exit 1/1" with no
+        # traceback anywhere -- a failure with no diagnosis, which is the same
+        # defect class as a gate that reports nothing while failing. The last few
+        # lines of stderr are the whole value of the signal.
+        tail = ((r.stderr or "") + (r.stdout or "")).strip().splitlines()[-12:]
+        print("   generator FAILED (rc=%d). Last output:" % r.returncode)
+        for line in tail:
+            print("     " + line[:170])
         return None, r.returncode
     return hashlib.sha256(open(SCH, "rb").read()).hexdigest(), 0
 

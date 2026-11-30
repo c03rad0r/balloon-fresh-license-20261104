@@ -437,6 +437,60 @@ if touch_board or touch_sch:
             print(f"board-gates: PASS SCHEMATIC FULLY TESTED -- {n_err} ERC error(s), all within "
                   f"the documented open items, 0 warnings")
 
+# ---------------------------------------------------------------------------------------------
+# SCH-GATES (2026-11-30): net parity, node parity, netless-pad classification, pad coverage.
+#
+# WHY: tracker/hardware/schematics/flight_board/check_sch_gates.py implements SIX gates and was
+# invoked by NEITHER this hook NOR CI. Measured on master 31c1ac6a: 0 references in .github/
+# and 0 in scripts/. Four gates about the schematic<->board contract were code nobody ran, so
+# they could not fail, so their silence meant nothing.
+#
+# This is the same shape as the footprint-land gate that hardcoded /usr/bin/python3 and reported
+# FAIL "could not be loaded" on every PR for weeks: a gate whose invocation is not wired is not a
+# gate. Rule 7 ("a gate must be proven able to FAIL before its PASS is trusted") cannot be
+# satisfied by code that never executes.
+#
+# NO ERC WAIVER IS ADDED HERE. tracker/hardware/check_schematic_parity.py already owns
+# ERC_OPEN_ITEMS, is already invoked by this hook (GATES above), and already refuses rather than
+# falling back to a private copy. A second allowance for the same errors is exactly the drift its
+# own docstring warns about.
+#
+# FAIL-CLOSED. The gate is only satisfied when it prints its literal success line AND the net
+# parity line was actually reached. A non-zero exit, a crash, or a run that stopped before net
+# parity all REFUSE. "It printed nothing" must never read as "it passed".
+# ---------------------------------------------------------------------------------------------
+V11_GATES = os.path.join(HW, "schematics", "flight_board", "check_sch_gates.py")
+if touch_board or touch_sch:
+    if not os.path.exists(V11_GATES):
+        print("board-gates: FAIL SCH-GATES -- expected gate not found")
+        print(f"    {V11_GATES}")
+        print("    Refusing: a board/schematic commit with the parity gate absent is unverified.")
+        sys.exit(1)
+    try:
+        rs = subprocess.run([PY, V11_GATES], capture_output=True, text=True, timeout=900,
+                            cwd=os.path.dirname(V11_GATES))
+    except Exception as e:
+        print(f"board-gates: REFUSED -- SCH-GATES could not run ({e})")
+        sys.exit(1)
+    out = (rs.stdout or "") + (rs.stderr or "")
+    reached_parity = "GATE 2: net parity" in out
+    passed = "ALL GATES PASS" in out
+    if rs.returncode != 0 or not passed or not reached_parity:
+        print(f"board-gates: FAIL SCH-GATES -- rc={rs.returncode} "
+              f"passed={passed} reached_net_parity={reached_parity}")
+        for line in out.strip().splitlines()[-12:]:
+            print(f"    {line[:170]}")
+        if not reached_parity:
+            print("    The run stopped BEFORE net parity -- its silence is not a pass.")
+        sys.exit(1)
+    # Print the numbers, not just the verdict: a green that does not say what it measured is a
+    # green nobody can audit.
+    for line in out.splitlines():
+        if line.strip().startswith(("== GATE 2", "== GATE 3", "== GATE 4", "== GATE 5")) or \
+                "nets:" in line or "nodes:" in line or "unclassified" in line:
+            print(f"board-gates: {line.strip()[:150]}")
+    print("board-gates: PASS SCH-GATES -- net parity, node parity, netless pads, pad coverage")
+
 failed = []
 for script, extra in GATES:
     path = os.path.join(HW, script)
