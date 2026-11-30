@@ -58,35 +58,60 @@ def run(board):
     return p.returncode, p.stdout.strip().splitlines()[-1] if p.stdout.strip() else ""
 
 
-os.makedirs(OUT, exist_ok=True)
-results = []
+OUT = OUT
 
-# C1: wired -> PASS
-c1 = os.path.join(OUT, "c1_wired.kicad_pcb")
-open(c1, "w").write(make_board(True))
-rc, last = run(c1)
-results.append(("C1 wired radio -> must PASS", rc, 0, last))
 
-# C2: unwired -> FAIL
-c2 = os.path.join(OUT, "c2_unwired.kicad_pcb")
-open(c2, "w").write(make_board(False))
-rc, last = run(c2)
-results.append(("C2 unwired radio -> must FAIL", rc, 1, last))
+def run_controls():
+    """Run the three controls and return [(name, rc, want, last_line), ...]."""
+    os.makedirs(OUT, exist_ok=True)
+    results = []
 
-# C3: missing -> REFUSE
-rc, last = run(os.path.join(OUT, "does_not_exist.kicad_pcb"))
-results.append(("C3 missing file -> must REFUSE", rc, 2, last))
+    # C1: wired -> PASS
+    c1 = os.path.join(OUT, "c1_wired.kicad_pcb")
+    open(c1, "w").write(make_board(True))
+    rc, last = run(c1)
+    results.append(("C1 wired radio -> must PASS", rc, 0, last))
 
-print("%-34s %-6s %-6s %s" % ("control", "rc", "want", "verdict"))
-print("-" * 78)
-ok = True
-for name, rc, want, last in results:
-    good = (rc == want)
-    ok = ok and good
-    print("%-34s %-6d %-6d %s" % (name, rc, want, "OK" if good else "*** WRONG ***"))
-    print("      %s" % last)
+    # C2: unwired -> FAIL
+    c2 = os.path.join(OUT, "c2_unwired.kicad_pcb")
+    open(c2, "w").write(make_board(False))
+    rc, last = run(c2)
+    results.append(("C2 unwired radio -> must FAIL", rc, 1, last))
 
-print()
-print("CONTROLS: %s" % ("ALL CORRECT -- the gate can pass, fail and refuse"
-                        if ok else "BROKEN -- do not trust this gate"))
-sys.exit(0 if ok else 1)
+    # C3: missing -> REFUSE
+    rc, last = run(os.path.join(OUT, "does_not_exist.kicad_pcb"))
+    results.append(("C3 missing file -> must REFUSE", rc, 2, last))
+    return results
+
+
+def report(results):
+    print("%-34s %-6s %-6s %s" % ("control", "rc", "want", "verdict"))
+    print("-" * 78)
+    ok = True
+    for name, rc, want, last in results:
+        good = (rc == want)
+        ok = ok and good
+        print("%-34s %-6d %-6d %s" % (name, rc, want, "OK" if good else "*** WRONG ***"))
+        print("      %s" % last)
+
+    print()
+    print("CONTROLS: %s" % ("ALL CORRECT -- the gate can pass, fail and refuse"
+                            if ok else "BROKEN -- do not trust this gate"))
+    return ok
+
+
+def test_rf_port_gate_controls():
+    """pytest entry point. The controls are also runnable directly (see __main__) because the
+    self-test step in ci-host-tests.yml invokes this file as a script.
+
+    WHY THE GUARD MATTERS: pytest collects every test_*.py in tests/, so without the
+    __main__ guard this module executed at import time on a runner with no pcbnew and aborted
+    collection with SystemExit(1) -- INTERNALERROR, "no tests ran". The gate was fine; the
+    test file was written as a script and collected as a module.
+    """
+    results = run_controls()
+    assert report(results) is True
+
+
+if __name__ == "__main__":
+    sys.exit(0 if report(run_controls()) else 1)
