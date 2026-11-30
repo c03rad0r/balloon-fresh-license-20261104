@@ -984,3 +984,54 @@ was load-bearing — a move that ignores the callers breaks renders.
     `tracker/hardware/tmp_probes/` hardcode `/home/c08r4d0r/worktrees/master-check/...`, so they
     only run in one worktree. Fixing that is a 64-file change and is **out of scope** for a layout
     PR; it is recorded here so the next person does not assume the directory is portable.
+
+## GATE DIAGNOSTICS (2026-11-30) — BINDING
+
+32. **A GATE MUST PRINT THE REASON IT FAILED, NOT JUST THAT IT FAILED. A wrapped subprocess's
+    stderr is PART of the gate's output — discarding it is a defect, not a tidy-up.**
+
+    `check_sch_gates.py` ran `build_flight_sch.py` under `subprocess.run(capture_output=True)`
+    and, on a non-zero return, returned only the exit code. The report therefore read
+
+        == GATE 6: generator determinism ==
+           build exit=1/1  sha256 run1=n/a run2=n/a
+
+    and nothing else — no traceback anywhere in the CI log. Three separate root causes were
+    *asserted* against that single number and **two were wrong**:
+
+    | claim | status |
+    |---|---|
+    | "the generator fails on Python 3.14" | **wrong** — reproduced `rc=0` on 3.14.7 |
+    | "pinning the runner to ubuntu-24.04 fixes it" | **wrong** — died at `pcbnew 7.0.11` |
+    | "GATE 6 fails in CI" | true; cause was unknown for three attempts |
+
+    The real cause surfaced in the **first** run after stderr was kept:
+
+        FileNotFoundError: [Errno 2] No such file or directory:
+          '/usr/share/kicad/symbols/Mechanical.kicad_sym'
+
+    `apt install kicad` ships no symbol libraries; the package is `kicad-symbols`. (Note that
+    `kicad-libraries` installs cleanly and is an **empty 1184 B meta-package** that provides
+    nothing — a wrong package name that *succeeds* is worse than one that fails.)
+
+    **The rule.** A failure path that reports a count instead of a cause converts a five-minute
+    read into an open-ended guessing game, and every guess costs a CI round trip. Concretely:
+
+    - When wrapping a subprocess, on failure print the **tail of its stderr**, truncated for
+      length but never dropped. The last ~12 lines are the whole value of the signal.
+    - When a gate fails, **the number is the least useful part of the report.** `exit=1/1` names a
+      symptom; `FileNotFoundError: <path>` names a cause.
+    - **A gate that cannot say why it refused is not trusted to refuse.** It is the same defect
+      class as a gate that cannot fail (Rule 7) — in both cases the operator learns nothing and
+      starts ignoring the gate.
+    - Corollary for diagnosis: **three consecutive root-cause claims from one observation is
+      already a signal, not progress.** If the evidence has not changed between two explanations,
+      the second is a guess; go get new evidence instead of a new theory.
+
+    Cost of getting this wrong, measured 2026-11-30: five CI round trips (≈11 minutes of wall
+    clock), one merged-and-reverted pin recommendation, and two false statements to the operator
+    about the cause. Cost of the fix: one `print` of twelve lines.
+
+    Related: Rule 7 (a gate must be proven able to FAIL before its PASS is trusted) and Rule 22
+    (when a gate fires on correct input, the gate is wrong). This rule is the third side of that
+    triangle — a gate must also be able to say **why**.
