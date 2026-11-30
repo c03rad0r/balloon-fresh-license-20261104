@@ -176,6 +176,36 @@ if RF_BOARDS:
         sys.exit(1)
     print("board-gates: RF handoff gate passes")
 
+# RF PORT CONNECTIVITY (2026-11-30). rf_handoff.py above checks that NO RF copper is laid out
+# and that connectors can be mated. It does NOT check that a radio's antenna pin leads
+# anywhere. That gap is how v11 was ordered with every ANT pad unnetted and the base station
+# with two SMA jacks on nets of one member each -- both while reporting unconnected_items: 0,
+# because a pad with no net is not an unconnected item.
+#
+# Runs on the same staged boards, with the same refuse-if-no-pcbnew rule.
+if RF_BOARDS:
+    RF_PORT_GATE = os.path.join(REPO, "tracker", "hardware", "rf_port_gate.py")
+    if not os.path.exists(RF_PORT_GATE):
+        print("board-gates: REFUSED -- tracker/hardware/rf_port_gate.py is missing, so the RF")
+        print("    port connectivity gate cannot run. A gate that cannot run is not green.")
+        sys.exit(1)
+    rp_fail = 0
+    for board in RF_BOARDS:
+        if not os.path.exists(board):
+            continue
+        print(f"board-gates: RF port connectivity -- {board}")
+        r = subprocess.run([rf_py, RF_PORT_GATE, board], capture_output=True, text=True)
+        for line in (r.stdout or "").splitlines():
+            if line.strip():
+                print("    " + line)
+        if r.returncode != 0:
+            rp_fail = 1
+    if rp_fail:
+        print("board-gates: FAIL RF PORT CONNECTIVITY -- a radio's antenna pin leads nowhere.")
+        print("    Net the ANT pin to a matching network or a connector. No DRC will tell you.")
+        sys.exit(1)
+    print("board-gates: RF port connectivity gate passes")
+
 
 # ---------------------------------------------------------------------------------------------
 # ROOT LAYOUT GATE (2026-10-25). The repository root accumulates loose one-off scripts. It had
