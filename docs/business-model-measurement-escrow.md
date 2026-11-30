@@ -5,6 +5,8 @@
 > The operator asked for this specific mechanism to be proposed as the business model
 > (2026-11-30): *"measurement escrow with bounded exclusivity… publish a Merkle root per epoch…
 > subscribers buy a 14-day private window, then auto-publish… Shamir-split the release key k-of-n…
+> **NOTE: the 14-day default is corrected to 48 h below (§1.2). The operator's quoted words are
+> left verbatim; the parameter changed when the precedents were sourced.**
 > buyers pay for a head start, not permanent secrecy."* This document turns that into an operable
 > design with prices, costs, failure modes and a build order.
 
@@ -12,6 +14,8 @@
 `docs/analysis/legal-uk-airspace-radio.md` (this branch)
 **Lens:** mechanism, unit economics, legal fit, build order. **Not covered:** company form, tax,
 fundraising, or anything requiring a lawyer's signature.
+**Reasoning + evidence for the embargo design:** `docs/latency-embargo-rationale.md` — why this
+beats selling suppression, and the sourced precedents (Spire/NOAA 24 h, WindBorne 48 h).
 
 ---
 
@@ -21,7 +25,8 @@ Every flight produces a signed dataset. At the end of each **epoch** (24 h) the 
 **Merkle root** over that epoch's observations, plus a **ciphertext** of the data. The dataset's
 existence and integrity are therefore publicly verifiable from the moment of capture, and the data
 itself is unreadable. Subscribers hold a **time-locked release key** giving them a private window
-(default **14 days**); at expiry the key material is published and the dataset becomes open. The
+(default **48 h** — corrected from 14 days, see §1.2); at expiry the key material is published and
+the dataset becomes open. The
 release key is **Shamir-split k-of-n** across parties with conflicting interests, so no single party —
 including the operator — can publish early or suppress permanently. Buyers pay for a **head start**,
 never for secrecy.
@@ -46,7 +51,7 @@ canonical observation serialisation and `H` is SHA-256. It publishes:
 ```
 { "epoch": "<ISO-8601 day>", "root": "<hex>", "count": <n>,
   "ciphertext_uri": "<blossom/nostr blob address>", "cipher": "xchacha20-poly1305",
-  "release_after": "<t + 14d>", "k": 3, "n": 5, "shard_custodians": [...] }
+  "release_after": "<t + 48h>", "k": 3, "n": 5, "shard_custodians": [...] }
 ```
 
 **[D] Why a Merkle root rather than a hash of the whole file:** it lets a subscriber verify that the
@@ -60,10 +65,22 @@ actually buying.
 mechanism: a buyer is not trusting a promise, they are trusting a timestamp. **If `release_after` were
 set after the sale, the model would be ordinary exclusivity with extra steps.**
 
-**[D] 14 days is chosen, not arbitrary:** it is long enough to be worth paying for inside a 1–6 h
-model assimilation cycle (operational value decays fast), and short enough that the public dataset
-still has research and validation value. It also keeps the commitment inside the window where a
-buyer can plausibly plan around it.
+**[D] 48 h is chosen from evidence, and 14 days was wrong.** The earlier draft set 14 days and
+justified it as *"long enough to be worth paying for inside a 1–6 h assimilation cycle"* — which
+contradicts itself: if value decays inside 1–6 h, a 14-day window cannot be priced against it.
+Sourced precedents (`docs/latency-embargo-rationale.md` §2, §4):
+
+| operator | window | source |
+|---|---|---|
+| Spire / NOAA public tier | **24 h** | Office of Space Commerce, 13 Aug 2021 |
+| WindBorne (stated intent) | **48 h** | WIRED, 9 Aug 2025 |
+| this proposal, first draft | **14 days** | ← 7× the longest precedent |
+
+**48 h is the longest documented precedent**, and WindBorne's CEO states on the record that a
+48-hour delay already makes the data *"no longer useful to other forecasters"*. A longer window buys
+nothing the market has shown it pays for, and costs public utility. **A 14-day archive tier remains
+available as a separate, explicitly-priced product for training/validation licensees** — a different
+product for a different buyer, which is what the first draft conflated.
 
 ### 1.3 The k-of-n split
 
@@ -99,10 +116,11 @@ own measurements.
 | launch effort | ~2 h | ESTIMATE |
 | downlink | €0 | licence-exempt ISM; no airtime cost — this is the structural advantage |
 
-**[D] The reason this model can exist at all:** there is **no airtime cost**. WindBorne and Spire pay
-for Iridium or their own satellite capacity; a licence-exempt ISM fleet pays nothing to transmit. That
+**[D] The reason this model can exist at all:** there is **no airtime cost**. Commercial weather
+constellations pay for satellite capacity; a licence-exempt ISM fleet pays nothing to transmit. That
 is the only genuinely favourable unit-economics fact in the whole venture, and it is why a
-cheap-fleet data pool is even conceivable.
+cheap-fleet data pool is even conceivable. (The claim that commercial operators *do* pay for their
+uplink is general knowledge, not a cited figure — no per-operator airtime cost is quoted here.)
 
 ### 2.2 Price points (all ESTIMATE, none validated by a buyer)
 
@@ -110,7 +128,7 @@ cheap-fleet data pool is even conceivable.
 |---|---|---|---|
 | Public | everything, at `release_after` | free | — |
 | Research | bulk historical, API | €200–500/mo | ESTIMATE |
-| Commercial | 14-day exclusive window, real-time API | €2,500–10,000/mo | ESTIMATE — **this is the number that decides the business and it is unverified** |
+| Commercial | 48 h exclusive window, real-time API | €2,500–10,000/mo | ESTIMATE — **this is the number that decides the business and it is unverified** |
 | Campaign | bespoke flight campaign + report | €5,000–15,000 | ESTIMATE, from the operator's earlier material |
 
 **[D] Break-even arithmetic, so the shape is visible:** at €5,000/mo per commercial subscriber, one
@@ -176,7 +194,7 @@ not a parameter the pool can set.**
 |---|---|---|---|
 | 1 | **Write the NTN link-testing report** from flights already planned | needs no new hardware, no fleet, no customer commitment; sells a *report*, not a service promise | days |
 | 2 | **Publish signed epoch roots for your own flights** — even with zero subscribers | establishes the timestamping habit and the public record before there is money in it; costs nothing and is the thing that makes the escrow credible later | days |
-| 3 | **Sell one 14-day window** to one subscriber | proves the mechanism has a price at all. This is the real experiment | weeks |
+| 3 | **Sell one 48 h window** to one subscriber | proves the mechanism has a price at all. This is the real experiment | weeks |
 | 4 | Grant applications (EUSPA / ESA InCubed / DIANA) aimed at GNSS-interference monitoring | non-dilutive, no customer needed first | months |
 | 5 | Open the pool to other operators | only makes sense once (3) has a price and (2) has a format | months |
 
@@ -190,7 +208,7 @@ paperwork.
 | # | risk | severity | mitigation |
 |---|---|---|---|
 | 1 | **No price floor** — nobody pays, data publishes on schedule, model degenerates to "publish free" | HIGH | that is the acceptable failure: it degrades to a public good, not to a loss. The escrow design is deliberately one-sided in the *right* direction |
-| 2 | **Adverse selection** — the only buyers are those who most want suppression | HIGH | the 14-day bounded window caps what they can buy. Permanent secrecy is not on the menu |
+| 2 | **Adverse selection** — the only buyers are those who most want suppression | HIGH | the 48 h bounded window caps what they can buy. Permanent secrecy is not on the menu |
 | 3 | **Commitment proves existence, not truth** | MEDIUM | §3; cross-balloon agreement is the real answer |
 | 4 | **Legal: commercialisation vs the meteorological exemption** | **HIGH** | see `legal-uk-airspace-radio.md` §4 — sell *timing of meteorological data*, never a separate non-meteorological mission |
 | 5 | **Operational: the payload does not fit 20 g** | **HIGH** | the binding constraint before any of this; see #641 §1 |
@@ -203,7 +221,7 @@ paperwork.
 
 - **A met agency says it will ingest pooled observations.** Then §3 item 4 becomes worth funding and
   the pool moves up the build order.
-- **No subscriber pays for a 14-day window.** Then the business is grants + NTN reports, and the
+- **No subscriber pays for a 48 h window.** Then the business is grants + NTN reports, and the
   escrow is a public-good policy rather than a revenue model. **Say so plainly rather than adding
   tiers.**
 - **The payload cannot be got under ~20 g.** Then the vehicle changes class and the legal analysis
