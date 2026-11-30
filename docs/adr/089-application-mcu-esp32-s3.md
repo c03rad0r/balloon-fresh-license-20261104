@@ -52,11 +52,35 @@ changes, from C3 to S3.
 - **Flash and PSRAM are N8R8**, which is what the board's footprint already encodes. Any
   record asserting 16 MB flash is stale — the known-defect list already flags an
   "ESP32-S3 flash (16 MB vs 8 MB)" contradiction; this record fixes it at **8 MB**.
-- **Pin budget changes vs C3.** An S3 has more GPIO than a C3, which matters for the open
-  site-C question (ADR-119): the four `/U_C_*` control nets currently dangle precisely because
-  no U1 GPIO is assigned to them. An S3 has the pins; the assignment is still owed, but it is
-  no longer pin-starved. This does not close that item — it removes one excuse for leaving it
-  open.
+- **Pin budget changes vs C3 — CORRECTION (2026-11-30, same day as this ADR).** This record
+  originally claimed *"an S3 has the pins; the assignment is still owed, but it is no longer
+  pin-starved."* **That is false and is corrected here**, because pin count was never the
+  binding constraint and saying otherwise misleads the next session. Measured against
+  ADR-029 §4 and ADR-145:
+
+  | fact | source | value |
+  |---|---|---|
+  | module exposes | ADR-029 §4 | IO0–IO21, IO35–IO42, IO45–IO48 (+43/44 as UART0) — **no IO22–IO34 at all** |
+  | consumed by octal PSRAM (N8R8) | ADR-029 D1.1, ADR-145 | IO35, IO36, IO37 |
+  | reserved USB-Serial-JTAG | ADR-029 §4 | IO19, IO20 |
+  | input-only | ADR-145 | pads 16, 26 |
+  | **free and usable on v10** | **ADR-145** | **IO3 and IO42 — two pads** |
+
+  `/U_C` needs **four** control lines. Two available, four needed: **`U_C` is DNP on v10 for a
+  pin reason, and it remains DNP after this ADR changes the application MCU.** The C3→S3 change
+  does not free any pad because the board was already the S3 — the S3 is what the outline was
+  measured on. Claiming the S3 "has the pins" confused *the part having GPIOs* with *this module
+  exposing them*, and the module's expose list is fixed by Espressif, not by the part's die.
+
+  The remedies are already recorded in **ADR-145** and none of them is a pin assignment:
+  shared RESET/BUSY (−2 GPIOs), a 3-to-8 CS decoder (−1 GPIO now, scales to 8 radios), or an
+  MCP23017 I2C expander (0 MCU pins). ADR-145 also measures why they are not a v10 retrofit:
+  the constraint is **escape geometry**, not pin budget — `U_C`'s four control pads span
+  19.81 mm on opposite faces, and every mux/expander placement requires copper through the same
+  congested region where routing failed five times on `/EN` and `/IO0`.
+
+  So ADR-119's four dangling `/U_C_*` nets are **correctly dangling**. Assigning them is not a
+  pending chore; it is blocked on an ADR-145 measure being adopted at schematic time on v11.
 - **The UART bridge to the RP2040 is unchanged** (ADR-026: 2 Mbps UART, `Lr2021Radio`
   abstraction). Nothing about the S3 choice requires the application MCU to be on the radio
   SPI bus.
