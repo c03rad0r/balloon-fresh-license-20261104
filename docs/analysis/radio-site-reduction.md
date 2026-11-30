@@ -9,7 +9,16 @@
 mass. **Not re-derived:** RF link budget, EIRP compliance, redundancy policy as a flight-safety
 judgement.
 **Read first:** ADR-118 (Site C introduced), ADR-145 (U_C DNP for pin reasons), ADR-108 (F33 pin
-plan), ADR-029 §4 (pin budget), ADR-089 (MCU).
+plan), ADR-034 (the role↔radio table — the authority for which radio does what), ADR-029 §4 (pin
+budget), ADR-089 (MCU).
+
+> **ERRATUM (2026-11-30, same day, before this could mislead anyone).** The first revision of this
+> document mislabelled **two** radios: it called `U_LORA1280`/SX1280 "bare 433 MHz" and `U2`/F33
+> "2.4 GHz + PA". **Both are wrong.** Per ADR-034 §role table: `U2`/F33 is the **433 MHz 2 W TX**
+> port, `U3` is the bare **2.4 GHz RX**, and `U_LORA1280`/SX1280 is **2.4 GHz ranging**. The
+> correction changes the recommendation's scope, not its direction: `U_C` is still the only
+> removable site. Root cause: I read the designators off a placement file and assigned bands from
+> memory instead of opening the ADR that owns the role table.
 
 ---
 
@@ -32,12 +41,16 @@ errors for free.**
 4. **It clears 6 of 9 ERC errors.** Measured with `kicad-cli sch erc`: `label_dangling` ×4
    (`U_C_CS_N`, `U_C_BUSY`, `U_C_RESET_N`, `U_C_IRQ`) and `pin_not_driven` ×2 (`U_C` pins 6, 14)
    are all `U_C`. The three that remain are `U2`/`U5` power-pin and `IO0` (OPEN-16).
-5. **But "only the essential parts" would also delete the thing that makes the board a mesh
-   node.** See §3: `U_LORA1280` is 2.719 cm² and is the 433 MHz path. Deleting it is a different
-   and much larger decision than deleting `U_C`.
+5. **The SX1280 stays.** Operator decision 2026-11-30: *"keep the sx1280 for ranging."* It is the
+   board's only RTToF-capable radio (ADR-034 role table: **ranging**, 2.4 GHz). `U_LORA1280` is
+   therefore **not** a deletion candidate, and the "essential parts" set is ADR-034's four-role
+   table in full. Only `U_C` goes.
 
-**Recommendation: delete the `U_C` site (footprint only). Do NOT delete `U_LORA1280` in the same
-pass.** The first is a pure win — 3.176 cm², 6 ERC errors, zero parts. The second removes a band.
+**Recommendation: delete the `U_C` site (footprint only) — and nothing else.**
+Operator has closed the third-radio question: **"keep the sx1280 for ranging" (2026-11-30)**. So the
+retained set is ADR-034's four-role table complete — `U3` 2.4 GHz RX, `U2` 433 MHz TX, `U_LORA1280`
+SX1280 ranging, MAX-M10S GNSS — and `U_C` is the **only** removable site. That is a pure win:
+3.176 cm², 6 ERC errors, zero parts, zero capability.
 
 ---
 
@@ -46,12 +59,12 @@ pass.** The first is a pure win — 3.176 cm², 6 ERC errors, zero parts. The se
 From `docs/analysis/c10-silk-acceptance-20261106/candidate/board.kicad_pcb`, the only tracked
 board that carries all four:
 
-| site | part | footprint | courtyard | pads | role |
+| site | part | footprint | courtyard | pads | role (ADR-034 §role table) |
 |---|---|---|---|---|---|
-| `U3` | `LR2021_BARE` | 21.8 × 15.6 mm | **3.176 cm²** | 18 | small LR2021, **fitted** |
-| `U_C` | `LR2021_BARE` | 21.8 × 15.6 mm | **3.176 cm²** | 18 | small LR2021, **DNP (ADR-145)** |
-| `U2` | `F33_2G4` | 39.69 × 21.69 mm | **8.547 cm²** | 18 | big F33 + PA |
-| `U_LORA1280` | `LoRa1280` | — | **2.719 cm²** | 16 | bare 433 MHz |
+| `U3` | `LR2021_BARE` | 21.8 × 15.6 mm | **3.176 cm²** | 18 | bare LoRa2021 — **2.4 GHz RX**, fitted |
+| `U_C` | `LR2021_BARE` | 21.8 × 15.6 mm | **3.176 cm²** | 18 | duplicate of `U3` — **DNP (ADR-145)** |
+| `U2` | `F33_2G4` | 39.69 × 21.69 mm | **8.547 cm²** | 18 | F33 — **433 MHz TX, 2 W port** |
+| `U_LORA1280` | `LoRa1280` (SX1280) | — | **2.719 cm²** | 16 | SX1280 — **2.4 GHz RANGING** |
 
 **Total radio footprint: 17.62 cm²** — larger than the 19.43 cm² hub that has to hold it, which
 is why these are alternates rather than co-fitted parts.
@@ -78,22 +91,28 @@ in this draft, which was arithmetically wrong by ~7× because the FR4 areal mass
 
 ## 3. Why "only essential parts" should not sweep up `U_LORA1280`
 
-`U_LORA1280` is the **433 MHz** path; `U2` (F33) is 2.4 GHz + PA; `U3` is 2.4 GHz bare LR2021. They
-are not three copies of one radio — they are **three different bands/roles**:
+`U_LORA1280` is the **SX1280 ranging** radio on **2.4 GHz**; `U2` (F33) is the **433 MHz 2 W TX**
+port; `U3` is the bare **2.4 GHz RX** LoRa2021. They are not three copies of one radio — they are
+**three different roles**, and per ADR-034 §role table:
 
-- deleting `U_C` removes a **duplicate** of `U3` (same part, same band, same function),
-- deleting `U_LORA1280` removes a **band**.
+- deleting `U_C` removes a **duplicate** of `U3` (same part, same frequency, same function),
+- deleting `U_LORA1280` removes **ranging** — the only RTToF-capable radio on the board,
+- deleting `U2` removes the **433 MHz 2 W TX** path.
 
-ADR-029 §4 and the dual-band architecture depend on 433 + 2.4 GHz coexistence. **That is a
-different decision with its own ADR, and it is not implied by "one small LR2021 + one F33".**
-The operator's phrasing names exactly two radios; `U_LORA1280` is a third that the phrasing does
-not mention, so it should not be deleted by implication.
+ADR-034 assigns one radio per role and ADR-035 schedules ranging in dedicated time windows.
+**Removing the ranging radio is a distinct decision with its own ADR**, and it is not implied by
+"one small LR2021 + one F33".
+
+**OPERATOR DECISION (2026-11-30, verbatim: "keep the sx1280 for ranging"): `U_LORA1280` STAYS.**
+The SX1280 is the ranging radio and is not a candidate for deletion. That closes the third-radio
+question: the retained set is **`U3` (2.4 GHz RX) + `U2` (433 MHz TX) + `U_LORA1280` (2.4 GHz
+ranging)**, plus the MAX-M10S for position/time — i.e. exactly ADR-034's four-radio table.
 
 ## 4. Failure modes of the deletion
 
 | # | risk | severity | mitigation |
 |---|---|---|---|
-| 1 | Losing the second LR2021 removes the **redundant radio path**; a single LR2021 failure ends 2.4 GHz | MEDIUM | Accepted if the flight carries the F33 as the primary 2.4 GHz path; state which band is "must survive" |
+| 1 | Losing the second LR2021 removes the **redundant 2.4 GHz RX path**; a single LR2021 failure ends the 2.4 GHz receive link (ranging survives — it is the separate SX1280) | MEDIUM | Accepted if ADR-035's TDM schedule tolerates one RX path; name which role is "must survive" |
 | 2 | Schematic/board designator mismatch (`U3`) can make the deletion target ambiguous | **HIGH** | **Fix the designators first.** Deleting "U_C" from a board where `U_C` is absent (42×46) is a no-op; from `v11_flight.kicad_sch` it is the intended site |
 | 3 | Re-using the freed 3.176 cm² invites a new part and re-congestion | LOW | Treat it as returned, not as budget |
 
@@ -106,10 +125,11 @@ not mention, so it should not be deleted by implication.
 **Then re-measure**: the remaining 3 ERC errors are `U2`/`U5` power-pin and `IO0` (OPEN-16),
 which are separate items.
 
-**It flips to "keep the site" if** the flight plan needs a second 2.4 GHz path for redundancy —
+**It flips to "keep the site" if** the flight plan needs a second 2.4 GHz RX path for redundancy —
 in which case the 3.176 cm² is insurance, not waste, and the ERC errors must be resolved properly
 rather than deleted. That is a **flight-safety call, not a layout call**, and it belongs to the
-operator.
+operator. Note that ranging already has its own dedicated radio (SX1280), so `U_C` is a spare
+**RX** path only — it does not affect ranging.
 
 ## 6. Open items (`TODO(unverified)`)
 
@@ -117,4 +137,5 @@ operator.
 2. Actual area recovery on the 42×46 outline: 3.176 cm² is the courtyard, but the *outline* only
    shrinks if that area is on the critical dimension. **The board is 42.15 × 46.10 mm; removing
    3.18 cm² may not change either dimension.** Not measured.
-3. `U_LORA1280` role confirmation against ADR-029 — not re-derived here.
+3. **RESOLVED** — `U_LORA1280` role = SX1280 **2.4 GHz ranging** (ADR-034 role table), and the
+   operator has decided it stays (2026-11-30). No longer open.
