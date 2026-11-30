@@ -12,11 +12,18 @@ then SMD parts into what is left, then mechanical holes.
 Starting point is the 46 mm outline with the supercaps already relocated clear -
 that fix is on master and must not be undone here.
 """
+import sys
+
 import pcbnew
 
-BASE = "/tmp/caps46.kicad_pcb"
+# The input MUST be tracked. It previously lived at /tmp/caps46.kicad_pcb, which is
+# tmpfs: after a reboot the generator could not be re-run at all, and the committed
+# board was being treated as reproducible output of a script with no input.
+BASE = "docs/analysis/chip-level-42x46-landfix/caps_relocated_demo.kicad_pcb"
 V11 = "tracker/hardware/hub_board_v11_stage1.kicad_pcb"
-OUT = "docs/analysis/chip-level-42x46-landfix/hub_chip_level_42x46_full.kicad_pcb"
+# Default to a scratch path so a run never clobbers the committed board; pass a
+# destination explicitly when the output is meant to be kept.
+OUT = sys.argv[1] if len(sys.argv) > 1 else "/tmp/regen46.kicad_pcb"
 
 ACCESS, GAP, RES = 1.5, 0.25, 0.20
 
