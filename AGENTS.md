@@ -447,6 +447,26 @@ nvs_flash_init()
 | HTML pages | Playwright E2E | Portal rendering, payment flow |
 | Network behavior | Integration test | DNS hijack, NAT, connectivity |
 
+### Rule 7: A gate must be proven able to FAIL before its PASS is trusted
+
+Every new gate ships with a RED control that carries the real defect and a GREEN
+control that must pass. If disabling the gate's essential check does not make the
+RED control fail, the gate proves nothing. Missing inputs, missing tooling and
+unreadable artifacts are **REFUSED**, not PASS and not "defect present": use
+distinct exit codes (`0` pass, `1` measured defect, `2` cannot measure). Never
+make a gate skippable by adding `skipif`, `continue-on-error`, or silently
+returning success when its dependencies are absent.
+
+Also state **what the gate cannot prove** beside its name. A true answer to the
+wrong question is not a green board: `courtyards_overlap=0` does not establish
+that through-hole joints can be soldered, and a DRC count on a placement-only
+board with no nets is not a circuit-defect count.
+
+The THT solder-access gate is the worked example: `tracker/hardware/tht_access.py`
+checks the face opposite each through-hole body for obstruction, with RED/GREEN
+controls, parser cross-checks and a mutation test. Its doctrine and evidence:
+`docs/analysis/hub-tht-gate.md`.
+
 ## How to Run Tests
 
 ```bash

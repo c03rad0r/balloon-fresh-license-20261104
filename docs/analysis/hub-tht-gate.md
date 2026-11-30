@@ -145,8 +145,8 @@ pass silently; a self-reporting tool is never its own gate — here the packer
 reported zero overlaps while DRC, an independent implementation, found six.
 
 This file and `tracker/hardware/tht_access.py` are the durable form of that lesson.
-`AGENTS.md` Rule 7 would carry the same text; it is a protected file and requires
-explicit operator approval, so it is not edited here.
+**AGENTS.md Rule 7** now carries the same rule (added 2026-11-29 with operator
+approval), so a future agent meets it on its first read of the repo.
 
 ## 7. Reproduction
 
