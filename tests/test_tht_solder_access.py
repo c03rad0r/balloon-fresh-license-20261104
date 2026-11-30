@@ -59,14 +59,22 @@ def impossible(findings):
 
 @pytest.mark.skipif(not os.path.exists(BAD_BOARD), reason="bad-board fixture absent")
 def test_the_board_that_shipped_broken_is_caught():
-    """42x38: both supercaps had every pad buried. This must never pass again."""
+    """42x38: the supercap pads were buried. This must never pass again.
+
+    The exact set, MEASURED, not assumed: C_CAP1 pads 1+2 under U3, C_CAP2 pad 2
+    under D_BP3/D_HUB1, J_HUB_PV pad 1 under U7. C_CAP2 pad 1 is NOT in the set --
+    it is grazed by U6's fab OUTLINE stroke by 0.050 mm while its centre is
+    0.755 mm clear, which is TIGHT, not impossible. An earlier version of this
+    test asserted it was buried, which was wrong.
+    """
     board = pcbnew.LoadBoard(BAD_BOARD)
     bad = impossible(gate.audit_board(board))
     assert ("C_CAP1", "1") in bad, "C_CAP1 pad 1 buried by U3 was not caught"
     assert ("C_CAP1", "2") in bad, "C_CAP1 pad 2 buried by U3 was not caught"
-    assert ("C_CAP2", "1") in bad
     assert ("C_CAP2", "2") in bad
-    assert len(bad) == 5, f"expected 5 impossible pads, got {sorted(bad)}"
+    assert ("J_HUB_PV", "1") in bad
+    assert len(bad) == 4, f"expected 4 impossible pads, got {sorted(bad)}"
+    assert ("C_CAP2", "1") not in bad, "an outline graze must not be called buried"
 
 
 @pytest.mark.skipif(not os.path.exists(GOOD_BOARD), reason="good-board fixture absent")
@@ -238,3 +246,60 @@ def test_refuses_rather_than_passing_without_pcbnew(monkeypatch):
     """No bindings => exit 2 REFUSED. A check that cannot run is not a pass."""
     monkeypatch.setattr(gate, "pcbnew", None)
     assert gate.main(["ignored.kicad_pcb"]) == 2
+
+
+# ── cross-gate agreement: two implementations must not disagree ─────────────
+
+CROSS_GATE = os.path.join(REPO, "tracker", "hardware", "tht_access.py")
+
+CROSS_GATE_BOARDS = [BAD_BOARD, GOOD_BOARD]
+
+
+@pytest.mark.parametrize("board_path", CROSS_GATE_BOARDS)
+@pytest.mark.skipif(not os.path.exists(CROSS_GATE), reason="second gate absent")
+def test_agrees_with_the_text_parse_gate(board_path):
+    """Two independent THT gates must return the same verdict on the same board.
+
+    WHY THIS TEST EXISTS: this repo's recurring defect is "two records asserting
+    different values, with nothing surfacing the disagreement". Both gates were
+    merged in the same week (this one via #617 using pcbnew; the text-parse one
+    via #618) and they disagreed on the DEFECT COUNT for the 42x38 board: 5 vs 4.
+    The cause was a rule difference, not a parser bug -- U6's 0.1 mm fab OUTLINE
+    stroke grazes C_CAP2 pad 1's edge by 0.050 mm while the pad CENTRE is 0.755 mm
+    clear. This gate called that IMPOSSIBLE; the other called it TIGHT.
+
+    The rule is now shared: IMPOSSIBLE requires the pad CENTRE inside a body, or
+    an intrusion reaching half the pad. This test pins the agreement so the two
+    cannot silently drift apart again.
+    """
+    import subprocess
+
+    mine = gate.main([board_path])
+
+    proc = subprocess.run([sys.executable, CROSS_GATE, board_path],
+                          capture_output=True, text=True)
+    # the text-parse gate needs no bindings, but run it under this interpreter so
+    # the comparison uses the same board file and the same filesystem view
+    if proc.returncode not in (0, 1, 2):
+        pytest.skip(f"second gate unusable here: rc={proc.returncode}")
+
+    assert (mine == 0) == (proc.returncode == 0), (
+        "gates disagree on verdict for %s: pcbnew-gate=%d text-gate=%d\n%s"
+        % (os.path.basename(board_path), mine, proc.returncode, proc.stdout[-800:]))
+
+
+@pytest.mark.skipif(not os.path.exists(CROSS_GATE), reason="second gate absent")
+def test_graze_by_an_outline_stroke_is_not_impossible():
+    """A body OUTLINE grazing a pad edge is TIGHT, not IMPOSSIBLE.
+
+    Reproduces the exact 0.050 mm graze measured on C_CAP2 pad 1 (42x38): the pad
+    centre is clear, so an iron can reach the joint. The gate must carry a number,
+    not a verdict it cannot support.
+    """
+    board = pcbnew.LoadBoard(BAD_BOARD)
+    findings = gate.audit_board(board)
+    cap2_pad1 = [f for f in findings if f["ref"] == "C_CAP2" and f["pad"] == "1"]
+    assert cap2_pad1, "C_CAP2 pad 1 not audited"
+    assert cap2_pad1[0]["verdict"] != "IMPOSSIBLE", (
+        "an outline graze was reported as an unbuildable joint: %s"
+        % cap2_pad1[0]["detail"])

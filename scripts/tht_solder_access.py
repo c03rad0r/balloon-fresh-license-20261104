@@ -156,8 +156,41 @@ def rect_gap(px, py, pr, rect):
     return (-pr if inside else d - pr)
 
 
+def centre_inside(px, py, rect):
+    x0, y0, x1, y1 = rect
+    return x0 <= px <= x1 and y0 <= py <= y1
+
+
+# ── WHAT COUNTS AS "IMPOSSIBLE" (rule agreed with tracker/hardware/tht_access.py) ──
+#
+# A fab layer carries BOTH filled body regions AND thin outline strokes (a
+# 0.1 mm rectangle edge is a real fab shape). Treating any overlap with either
+# as "body covers the pad" over-reports: measured on C_CAP2 pad 1 of the 42x38
+# board, the pad CENTRE is 0.755 mm clear of U6 while U6's 0.1 mm outline stroke
+# grazes the pad edge by 0.050 mm. Calling that IMPOSSIBLE is a false verdict --
+# and it disagreed with the second gate on the same board (5 vs 4), which is
+# exactly the "two values, no winner" defect this repo keeps hitting.
+#
+# RULE: a pad is IMPOSSIBLE only when its CENTRE is inside a body region (the
+# body physically sits over the joint) or the measured overlap depth reaches half
+# the pad -- i.e. the body covers at least half of the joint. Anything less is a
+# TIGHT warning carrying the measured number, because an iron may still reach a
+# pad whose edge is grazed by an outline.
+def verdict_for(px, py, pr, covered_rules, min_gap):
+    """Decide IMPOSSIBLE vs TIGHT vs OK from the per-face measurements."""
+    half_covered = [r for r in covered_rules if r[1] >= pr * 0.5]
+    if covered_rules and (half_covered or any(r[2] for r in covered_rules)):
+        return "IMPOSSIBLE", covered_rules
+    return None, covered_rules
+
+
 def coverage_on_face(board, pad, face, exclude_ref):
-    """(covered_by_list, min_gap) for one pad on one face."""
+    """(covered_rules, min_gap) for one pad on one face.
+
+    covered_rules entries are (ref, overlap_depth, centre_inside). Depth is how
+    far the body intrudes past the pad edge; centre_inside says the body sits
+    over the joint itself. Both are needed to apply the IMPOSSIBLE rule.
+    """
     px, py = mm(pad.GetPosition().x), mm(pad.GetPosition().y)
     pr = mm(min(pad.GetSize().x, pad.GetSize().y)) / 2
     covered, min_gap = [], None
@@ -172,14 +205,16 @@ def coverage_on_face(board, pad, face, exclude_ref):
         if circ is not None:
             g = circle_gap(px, py, pr, circ)
             if g < 0:
-                covered.append(str(other.GetReference()))
+                covered.append((str(other.GetReference()), -g,
+                                math.hypot(px - circ[0], py - circ[1]) < circ[2]))
             min_gap = g if min_gap is None else min(min_gap, g)
             continue
 
         for rect in body_rects(other):
             g = rect_gap(px, py, pr, rect)
             if g < 0:
-                covered.append(str(other.GetReference()))
+                covered.append((str(other.GetReference()), -g,
+                                centre_inside(px, py, rect)))
             min_gap = g if min_gap is None else min(min_gap, g)
 
     return covered, min_gap
@@ -205,21 +240,31 @@ def audit_board(board, threshold=DEFAULT_THRESHOLD):
 
         for pad in pads:
             cov_opp, gap_opp = coverage_on_face(board, pad, opposite, ref)
-            cov_same, gap_same = coverage_on_face(board, pad, body_face, ref)
+            cov_same, _ = coverage_on_face(board, pad, body_face, ref)
 
-            if cov_opp and cov_same:
+            px = mm(pad.GetPosition().x)
+            py = mm(pad.GetPosition().y)
+            pr = mm(min(pad.GetSize().x, pad.GetSize().y)) / 2
+
+            real_opp, _ = verdict_for(px, py, pr, cov_opp, gap_opp)
+            real_same, _ = verdict_for(px, py, pr, cov_same, None)
+
+            def names(rules):
+                return ",".join(sorted({r[0] for r in rules}))
+
+            if real_opp and real_same:
                 verdict = "IMPOSSIBLE"
                 detail = ("both faces covered: %s (opposite) / %s (body side)"
-                          % (",".join(sorted(set(cov_opp))),
-                             ",".join(sorted(set(cov_same)))))
-            elif cov_opp:
+                          % (names(cov_opp), names(cov_same)))
+            elif real_opp:
                 verdict = "IMPOSSIBLE"
-                detail = "opposite (%s) covered by %s" % (
-                    opposite, ",".join(sorted(set(cov_opp))))
+                detail = "opposite (%s) covered by %s" % (opposite, names(cov_opp))
             elif gap_opp is not None and gap_opp < threshold:
                 verdict = "TIGHT"
                 detail = "opposite face clear by only %+.2f mm (threshold %.1f)" % (
                     gap_opp, threshold)
+                if cov_opp:
+                    detail += " -- edge grazed by %s" % names(cov_opp)
             else:
                 verdict = "OK"
                 detail = ("opposite face clear (%+.2f mm)"

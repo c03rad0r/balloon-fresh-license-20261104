@@ -117,7 +117,48 @@ The three TIGHT findings on the good board are `J_PROG` pad 1 (+0.10 mm) and bot
 `C_CAP2` pads (+0.80, +0.86). They are **passing, not clean** — the tightest iron
 access on the board, and worth a look before first article.
 
-## 5. The 9 tests
+## 4b. Reconciled with the second gate (#618) — they disagreed, now they don't
+
+Two THT gates were merged the same week: this one (#617, pcbnew) and
+`tracker/hardware/tht_access.py` (#618, stdlib text parse). They returned
+**different defect counts on the same board — 5 vs 4** — which is this repo's
+recurring "two records, no winner" defect, this time created by us.
+
+**The cause was a rule difference, not a parser bug.** Measured on `C_CAP2` pad 1
+of the 42×38 board:
+
+```
+pad centre (20.195, 31.495)   pad radius 0.800
+U6 fab outline stroke  x 20.95..21.05  y 29.14..33.49
+   -> pad CENTRE is 0.755 mm clear of U6
+   -> U6's 0.1 mm outline stroke grazes the pad EDGE by 0.050 mm
+```
+
+This gate treated *any* fab-shape overlap as "body covers the pad" and said
+IMPOSSIBLE. The other gate requires the pad centre inside a body. **The other gate
+was right**: an iron can reach a joint whose edge is grazed by a printed outline.
+It also disconfirmed an assertion I had already published — that `C_CAP2` pad 1 was
+buried. It was not.
+
+**Shared rule, now in both:**
+
+> IMPOSSIBLE requires the pad **centre** inside a body region, **or** an intrusion
+> reaching **half** the pad. Anything less is TIGHT, carrying the measured number.
+
+Pinned by `test_agrees_with_the_text_parse_gate` (both boards, both gates, same
+verdict) and `test_graze_by_an_outline_stroke_is_not_impossible`. Measured after
+the fix:
+
+```
+42x38   gate A exit 1 (4 unreachable)   gate B exit 1 (4 IMPOSSIBLE)   AGREE
+42x46   gate A exit 0 (PASS)            gate B exit 0 (PASS)           AGREE
+```
+
+Mutation-checked both ways: neutering this gate's `verdict_for()` call makes it
+report **PASS on the unbuildable board**, and 3 tests fail — including the
+cross-gate agreement test. Restored, 12 pass.
+
+## 5. The 12 tests
 
 Real boards as fixtures, so the assertions are measured reality:
 

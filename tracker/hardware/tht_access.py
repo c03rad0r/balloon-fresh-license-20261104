@@ -108,7 +108,8 @@ def _nums(s: str) -> list[float]:
 # Board model
 # --------------------------------------------------------------------------
 class Footprint:
-    __slots__ = ("ref", "lib", "side", "rot", "x", "y", "pads", "body", "court")
+    __slots__ = ("ref", "lib", "side", "rot", "x", "y", "pads", "body", "court",
+                 "circle")
 
     def __init__(self):
         self.ref: str = ""
@@ -120,6 +121,7 @@ class Footprint:
         self.pads: list = []        # (number, kind, dx, dy, w, h, drill)
         self.body = None            # (x0, y0, x1, y1) absolute
         self.court = None           # (x0, y0, x1, y1) absolute
+        self.circle = None          # (cx, cy, r) for a ROUND body, else None
 
     def to_abs(self, dx, dy):
         """Rotate a footprint-relative offset into board coordinates."""
@@ -130,8 +132,49 @@ class Footprint:
         return self.x + rx, self.y + ry
 
 
+def _circles(graphics, fp: Footprint):
+    """(cx, cy, r) in board mm for every Fab/CrtYd CIRCLE, largest first.
+
+    A circle's ``center`` and ``end`` are COLLINEAR - the centre and one point on
+    the rim - so an extractor that collects only those two points collapses a disc
+    to a line. Measured on a synthetic Ø10 can: the body came out 5.10 x 0.10 mm
+    instead of a 10 mm disc, and a pad genuinely buried under the can read as
+    clear. That is a FALSE NEGATIVE in the dangerous direction.
+
+    The radius is the centre->end distance; the stroke width is added because
+    pcbnew reports the outer edge.
+    """
+    out = []
+    for g in graphics:
+        if not re.search(r"^\s*\(fp_circle", g):
+            continue
+        c = _first(g, "center")
+        e = _first(g, "end")
+        if not c or not e:
+            continue
+        cv, ev = _nums(c), _nums(e)
+        if len(cv) < 2 or len(ev) < 2:
+            continue
+        stroke = _first(g, "stroke")
+        width = 0.0
+        if stroke:
+            wv = _nums(_first(stroke, "width") or "")
+            if wv:
+                width = wv[0]
+        cx, cy = fp.to_abs(cv[0], cv[1])
+        ex, ey = fp.to_abs(ev[0], ev[1])
+        r = math.hypot(ex - cx, ey - cy) + width / 2.0
+        if r > 0.01:
+            out.append((cx, cy, r))
+    out.sort(key=lambda t: -t[2])
+    return out
+
+
 def _extent(graphics, fp: Footprint):
     """Bounding box of graphic primitives, in board coordinates.
+
+    Circles are expanded to their true disc extent, not to their two defining
+    points (see ``_circles``). Everything else uses its points.
 
     The stroke WIDTH is included. A courtyard drawn as a 1.82 x 0.92 rect with a
     0.05 mm stroke physically occupies more than its centreline: pcbnew's BBox
@@ -148,6 +191,20 @@ def _extent(graphics, fp: Footprint):
             if wv:
                 width = wv[0]
         half = width / 2.0
+
+        if re.search(r"^\s*\(fp_circle", g):
+            c = _first(g, "center")
+            e = _first(g, "end")
+            if c and e:
+                cv, ev = _nums(c), _nums(e)
+                if len(cv) >= 2 and len(ev) >= 2:
+                    cx, cy = fp.to_abs(cv[0], cv[1])
+                    ex, ey = fp.to_abs(ev[0], ev[1])
+                    r = math.hypot(ex - cx, ey - cy)
+                    xs += [cx - r - half, cx + r + half]
+                    ys += [cy - r - half, cy + r + half]
+            continue
+
         for key in ("start", "end", "center", "xy"):
             for b in _blocks(g, key):
                 v = _nums(b)
@@ -230,7 +287,12 @@ def parse_board(path: str):
             fp.pads.append((num, kind, dx, dy, w, h, drill))
 
         fab_layer = "B.Fab" if fp.side == "back" else "F.Fab"
-        fp.body = _extent([g for g in body_g if fab_layer in g], fp)
+        fab_g = [g for g in body_g if fab_layer in g]
+        # A round body is measured as a DISC. Its Fab circle is the body; a
+        # footprint may also carry a small pin-1 marker circle, so the largest wins.
+        circ = _circles(fab_g, fp)
+        fp.circle = circ[0] if circ else None
+        fp.body = _extent(fab_g, fp)
         if fp.body is None:
             xs, ys = [], []
             for (_n, _k, dx, dy, w, h, _d) in fp.pads:
@@ -281,7 +343,15 @@ def audit(fps):
             for o in fps:
                 if o is fp or o.side != solder:
                     continue
-                if o.body and _inside(px, py, o.body):
+                covered = False
+                if o.circle is not None:
+                    # Round body: compare against the DISC, not its bounding box.
+                    cx, cy, r = o.circle
+                    if math.hypot(px - cx, py - cy) <= r + pr:
+                        covered = True
+                elif o.body and _inside(px, py, o.body):
+                    covered = True
+                if covered:
                     impossible.append((fp.ref, num, o.ref, "body"))
                 elif o.court:
                     d = _dist(px, py, o.court) - pr
