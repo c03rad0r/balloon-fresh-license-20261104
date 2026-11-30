@@ -1,0 +1,48 @@
+{
+  "_comment": [
+    "Known RF connectivity defects that already exist on MERGED boards and cannot be fixed",
+    "without a board re-spin. Recorded 2026-11-30 by measuring, not by assuming.",
+    "",
+    "This baseline may SHRINK ONLY. tracker/hardware/rf_port_gate.py fails if:",
+    "  - a defect appears that is not listed here  (something new broke), or",
+    "  - a defect listed here no longer reproduces (the baseline is stale and must be tightened).",
+    "The second rule is what stops a baseline from becoming a permanent waiver.",
+    "",
+    "Each entry is a real, measured defect. None of them is noise:",
+    "  hub_board_v11_stage1: U2/U_C/U3 each have BOTH documented antenna pins (ADR-034 pin 9",
+    "    ANT, pin 10 ANT-2G4) carrying no net. The SPI buses are wired; the RF ports are not.",
+    "    This board has been ordered and must be reworked or re-spun.",
+    "  base_station_routed_final: both SMA jacks sit on nets with exactly one member -- the",
+    "    jack pad itself. U_RADIO (RFM96W) has 18 pads and 0 netted.",
+    "",
+    "These are the reason the gate exists: every one of these boards reported",
+    "unconnected_items: 0, because a pad with no net is not an unconnected item."
+  ],
+  "known": [
+    {
+      "board": "base_station_routed_final.kicad_pcb",
+      "id": "RF_2450_TX:single-member",
+      "detail": "RF net has one member and connects nothing"
+    },
+    {
+      "board": "base_station_routed_final.kicad_pcb",
+      "id": "RF_433_ANT:single-member",
+      "detail": "RF net has one member and connects nothing"
+    },
+    {
+      "board": "hub_board_v11_stage1.kicad_pcb",
+      "id": "U2:no-rf-port",
+      "detail": "documented RF pins 9/10 carry no net"
+    },
+    {
+      "board": "hub_board_v11_stage1.kicad_pcb",
+      "id": "U3:no-rf-port",
+      "detail": "documented RF pins 9/10 carry no net"
+    },
+    {
+      "board": "hub_board_v11_stage1.kicad_pcb",
+      "id": "U_C:no-rf-port",
+      "detail": "documented RF pins 9/10 carry no net"
+    }
+  ]
+}

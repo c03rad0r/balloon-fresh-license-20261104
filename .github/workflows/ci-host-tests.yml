@@ -389,6 +389,57 @@ jobs:
           fi
           echo "rf-gate self-test: control correctly failed with rc=1"
 
+      # This is the gate that would have caught the defect AGENTS Rule 7 exists for, and the
+      # one that was found on 2026-11-30: v11 shipped with every radio's ANT pad unnetted, and
+      # the base station has two antenna jacks on nets with one member each. Both boards
+      # report unconnected_items: 0, because a pad with no net is not an unconnected item.
+      # rf_handoff.py cannot see this -- it checks that no RF copper is laid out and that
+      # connectors can be mated. It does not check that the radio leads anywhere.
+      - name: RF port connectivity gate (blocking)
+        run: |
+          set -uo pipefail
+          fail=0
+          for board in \
+            docs/analysis/base-station-adr149/base_station_routed_final.kicad_pcb \
+            tracker/hardware/hub_board_v11_stage1.kicad_pcb
+          do
+            if [ ! -f "$board" ]; then
+              echo "rf-port-gate: $board not present -- nothing to audit, and that is not a pass"
+              fail=1
+              continue
+            fi
+            echo "--- $board"
+            set +e
+            /usr/bin/python3 tracker/hardware/rf_port_gate.py "$board"
+            RC=$?
+            set -e
+            if [ "$RC" -ne 0 ]; then
+              fail=1
+            fi
+          done
+          if [ "$fail" -ne 0 ]; then
+            echo ""
+            echo "rf-port-gate: FAILED. A radio on one of these boards has no connection to its"
+            echo "  antenna. The board cannot transmit or receive, and no DRC will say so."
+            exit 1
+          fi
+          echo "rf-port-gate: PASS"
+
+      - name: RF port gate controls (proves PASS, FAIL and REFUSE all work)
+        run: |
+          # AGENTS Rule 7 in both directions: a gate that can only fail carries no information,
+          # and a gate that can only pass is worse. C1 must PASS, C2 must FAIL, C3 must REFUSE.
+          set -uo pipefail
+          set +e
+          /usr/bin/python3 tests/test_rf_port_gate.py
+          RC=$?
+          set -e
+          echo "controls rc=$RC (expected 0)"
+          if [ "$RC" -ne 0 ]; then
+            echo "rf-port-gate controls: a control disagreed with its expected verdict"
+            exit 1
+          fi
+
 
       # SCH-GATES (2026-11-30). check_sch_gates.py implements six gates -- net parity,
       # node parity, netless-pad classification, pad coverage -- and was wired into
