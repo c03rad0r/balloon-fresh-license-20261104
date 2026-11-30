@@ -1,0 +1,28 @@
+Comment,Designator,Footprint,Quantity,LCSC Part #
+10uF 25V,C_IN,C_1206_3216Metric,1,C54157530
+1uF,C_LDO1,C_0603_1608Metric,1,C5673
+1uF,C_LDO2,C_0603_1608Metric,1,C5673
+100nF,C_MCU1,C_0402_1005Metric,1,C53084447
+1uF,C_MCU2,C_0603_1608Metric,1,C5673
+22uF 6V3,C_OUT,C_1206_3216Metric,1,C1859
+15pF,C_X1,C_0402_1005Metric,1,C53084476
+15pF,C_X2,C_0402_1005Metric,1,C53084476
+reverse-polarity/TVS protection,D_REV,D_SMB,1,C8678
+TVS clamp (set point TODO(unverified)),D_TVS,D_SMB,1,C113988
+2.45 GHz TX antenna port (SMA; no PA on the PCBA),J_2450_TX,SMA_Amphenol_132134-10_Vertical,1,
+433 MHz RX antenna port (SMA),J_433_RX,SMA_Amphenol_132134-10_Vertical,1,
+VIN_GS 9-18V input,J_PWR,TerminalBlock_4Ucon_1x02_P3.50mm_Vertical,1,
+SWD debug header 1x4,J_SWD,PinHeader_1x04_P2.54mm_Vertical,1,C56434581
+2.2uH buck inductor,L1,L_Bourns-SRN4018,1,C92959
+100k LDO/REG enable pull-up,R_EN,R_0402_1005Metric,1,C25741
+100k (feedback divider),R_FB1,R_0402_1005Metric,1,C25741
+22.6k (feedback divider),R_FB2,R_0402_1005Metric,1,C26960
+10k RUN pull-up,R_RUN,R_0402_1005Metric,1,C25744
++5V_PCBA test point,TP_5V,TestPoint_Pad_D1.5mm,1,
+GND test point,TP_GND,TestPoint_Pad_D1.5mm,1,
+QSPI flash (RP2040 boot),U_FLASH,SOIC-8-1EP_3.9x4.9mm_P1.27mm_EP2.29x3mm,1,C2456211
+3.3V LDO for +3V3_MCU,U_LDO,SOT-23-5,1,C6186
+RP2040 QFN-56,U_MCU,RP2040-QFN-56,1,C2040
+RFM96W,U_RADIO,RFM96W_Breakout_Adafruit,1,
+"TPS62162 5V buck (3-17V in, 1A out)",U_REG,WSON-8-1EP_2x2mm_P0.5mm_EP0.9x1.6mm,1,C40256
+12MHz crystal,Y1,Crystal_SMD_3225-4Pin_3.2x2.5mm,1,C9002
