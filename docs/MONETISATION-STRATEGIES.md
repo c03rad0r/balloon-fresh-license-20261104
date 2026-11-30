@@ -8,10 +8,18 @@ This collects every monetisation idea raised so far, filters them against what t
 hardware can actually carry, and records the one genuinely novel idea (the data
 escrow pool) properly rather than as a slogan.
 
-**How to read the confidence markers.** Every commercial figure below that came from a
-web search summary is marked `[UNVERIFIED]`. Those are leads to check, not facts to put
-in a pitch. The only numbers in this document that were measured on this project are
-marked `[MEASURED]`.
+**How to read the confidence markers.**
+
+- `[MEASURED]` — computed on this project, reproducible from the scripts described.
+- `[VERIFIED]` — sourced to primary legislation or a regulator's own published text, with
+  a citation in §4.
+- `[NOT VERIFIED]` — a specific open question with a named way to close it.
+- `[ASSUMED]` — a placeholder that must be replaced with a real quote before use.
+
+An earlier draft marked the entire legal section `[UNVERIFIED]`. It has since been
+re-sourced against primary legislation, and **three of the four points changed**, one of
+them materially (§4.4: the light-balloon threshold is 4 kg, not 2 kg, and the launch-state
+authorisation applies to light balloons too).
 
 ---
 
@@ -181,132 +189,302 @@ usually easier than first enterprise sales for a one-person hardware project.
 
 ---
 
-## 4. Legal and regulatory constraints
+## 4. Legal and regulatory constraints — sourced
 
-`[UNVERIFIED]` — the following came from a search summary and **must be checked against
-primary sources before acting on it.** Flagged items are load-bearing for the business.
+Earlier drafts of this section were marked `[UNVERIFIED]`. They are now sourced to
+primary legislation and to Ofcom's own published guidance. Three findings changed, and
+one of them changes the design.
 
-1. **No commercial use of amateur bands.** Monetising data carried over WSPR/APRS is not
-   permitted. This forces commercial telemetry onto ISM or licensed links, which changes
-   the link budget and the ground-station story.
-2. **UK airborne ISM prohibition.** `[UNVERIFIED]` Ofcom IR 2030 / Wireless Telegraphy
-   (Exemption) Regulations 2021 reportedly forbid airborne use of 433/868/2.4 GHz SRDs
-   unless exempted. If true, a **GNSS geofence that mutes TX over the UK FIR and
-   territorial waters** is mandatory, with store-and-forward until clear.
-3. **Wireless Telegraphy Act 2006 s.47–48.** `[UNVERIFIED]` Intercepting private
-   transmissions not intended for general reception is an offence. Measuring aggregate
-   noise floor and GNSS signal quality is generally fine; **demodulating third-party
-   traffic is not.** This is the line between a legal product and a criminal one, and the
-   LR2021-SDR capability makes that line easy to cross.
-4. **CAA / SERA.3140.** Unmanned free balloons need prior authorisation from each state
-   whose airspace they enter, *except* light balloons used exclusively for meteorological
-   purposes. **Framing the mission as meteorological is therefore not just marketing — it
-   is the lighter regulatory path.** This is a genuine reason to lead with the weather
-   framing even if RF monitoring is the better product.
+### 4.1 UK airborne ISM use is prohibited by statutory instrument — VERIFIED
 
-`[MEASURED]` Engineering consequence: the geofence must live on-board as a country-polygon
-table (~20 kB) with TX muted inside excluded regions, and the flash buffer sized for the
-transit duration. That is a firmware requirement, and it should be designed in now rather
-than retrofitted.
+**Source:** The Wireless Telegraphy (Exemption) Regulations 2021, reg. 4, as substituted
+by the Wireless Telegraphy (Exemption) (Amendment) (No. 3) Regulations 2026
+(**S.I. 2026/1133**), in force 10 November 2026.
+<https://www.legislation.gov.uk/uksi/2021/493/regulation/4>
+
+The regulation exempts SRD use from the licensing requirement **only if**:
+
+> "(a) it does not cause or contribute to any undue interference to any wireless
+> telegraphy; and (b) **in cases where the interface requirement does not state that
+> airborne use is permitted, use is not airborne.**"
+
+So the prohibition does not live in IR 2030 itself; it lives in the exemption
+regulations, which is why it binds. **Default is no airborne use.** Permission exists
+only where IR 2030 says so explicitly for that specific band and application.
+
+Ofcom states the same rule in prose — SRDs "are not permitted to be used airborne, unless
+otherwise stated in Interface Requirements".
+
+`[NOT VERIFIED]` Which of the bands in use here (433 MHz, 868 MHz, 2.4 GHz) carry an
+explicit airborne permission. IR 2030 could not be retrieved: `ofcom.org.uk` returns
+**HTTP 403** to every automated request, including with a browser user-agent. This needs
+a human with a browser, or an email to Ofcom. **Do not assume the answer either way.**
+
+**Design consequence, unchanged in direction but now with a citation:** a GNSS geofence
+that mutes TX inside the UK FIR and territorial waters is mandatory, with
+store-and-forward to on-board flash until the balloon is clear. Because the rule is
+"airborne", the geofence must key on **airborne state**, not merely on crossing a border
+— a balloon that lands inside the UK is still airborne-restricted while descending.
+
+### 4.2 Amateur bands cannot carry a commercial product — VERIFIED
+
+**Source:** Ofcom, *Amateur Radio Licence — Guidance for licensees* (2017), §2.2–2.4.
+The underlying licence condition is clause 1(1): the radio equipment is to be used
+"(a) for the purpose of self-training in radio communications… and (b) as a leisure
+activity and **not for commercial purposes of any kind**."
+
+Ofcom's interpretation, verbatim:
+
+> "Amateur Radio is an activity pursued by individuals for personal (or 'hobby')
+> purposes, with no commercial, financial or profit aspect to it. The UK Amateur Radio
+> Licence does not, therefore, authorise the use of Amateur Radio for business purposes."
+
+The ITU Radio Regulations definition of the amateur service requires operation "solely
+with a personal aim and **without pecuniary interest**".
+
+**Consequence:** WSPR and APRS cannot carry telemetry for a monetised product, and this is
+not a grey area — it is the purpose clause of the licence. Commercial telemetry must go
+over ISM or licensed links, which changes both the link budget and the ground-station
+story. Note the interaction: ISM is what §4.1 restricts airborne. **The two constraints
+together mean there is no cheap legal air-to-ground link over the UK at all**, which makes
+the geofence-and-buffer architecture a requirement rather than an optimisation.
+
+### 4.3 Interception — the line between legal and criminal — VERIFIED
+
+**Source:** Wireless Telegraphy Act 2006, s.48, as amended by the Investigatory Powers Act
+2016. <https://www.legislation.gov.uk/ukpga/2006/36/section/48>
+
+> "A person commits an offence if, without lawful authority — (a) he uses wireless
+> telegraphy apparatus **with intent to obtain information as to the contents, sender or
+> addressee of a message** … of which neither he nor a person on whose behalf he is acting
+> is an intended recipient, or (b) he discloses information as to the contents, sender or
+> addressee of such a message."
+
+Liable on summary conviction to a fine not exceeding level 5 on the standard scale.
+
+**The offence has two limbs, and the first is about *content*.** Measuring aggregate
+energy — noise floor, occupancy, GNSS C/N0 — does not obtain the contents, sender or
+addressee of a message. **Demodulating or decoding third-party traffic does.** Since the
+LR2021-SDR work (verified: 100 MHz–2.74 GHz, up to 800 ksps I/Q) makes decoding trivially
+possible, this is a capability that must be deliberately withheld, not merely avoided by
+a note in a document. A firmware build that ships a demodulator has changed the legal
+character of the product.
+
+Also note the second limb: *disclosure* is separately an offence. Selling a dataset
+derived from intercepted content would be the disclosure offence even if capture were
+argued to be incidental.
+
+### 4.4 Light-balloon threshold is 4 kg, not 2 kg — the summary was WRONG
+
+**Source:** Commission Implementing Regulation (EU) No 923/2012 (SERA), Annex, Appendix 2,
+§1.1 and §2.2. <https://www.legislation.gov.uk/eur/2012/923/annex/appendix/2/division/1>
+
+> "**light**: an unmanned free balloon which carries a payload of one or more packages
+> with a **combined mass of less than 4 kg** …"
+
+> "2.2 An unmanned free balloon, **other than a light balloon used exclusively for
+> meteorological purposes** and operated in the manner prescribed by the competent
+> authority, shall not be operated across the territory of another State without
+> authorisation from the other State concerned."
+
+And §2.1: "An unmanned free balloon shall not be operated without authorisation from the
+State from which the launch is made."
+
+**Two corrections to the earlier draft.** First, the threshold is **4 kg**, not the 2 kg
+the AI summary claimed — a sub-20 g payload is light by a factor of 200, so the
+cross-border exemption is available on mass grounds essentially unconditionally. Second,
+and more important: **§2.1 requires authorisation from the launch state even for a light
+meteorological balloon.** The exemption in §2.2 is only about crossing *another* State's
+territory. There is no "no authorisation needed anywhere" reading.
+
+**Why 4.4 is arguably the most commercially significant item in this document.** The
+cross-border exemption is conditional on the balloon being "used exclusively for
+meteorological purposes". A product whose primary revenue is RF interference monitoring,
+or a data-escrow market, is not obviously "exclusively meteorological". The earlier draft
+called the met framing "the lighter regulatory path"; that is true, but it is also a
+**condition of use**, not a label. Building the business on an RF product while
+describing the mission as meteorological is precisely the kind of mismatch that fails
+when it is tested.
+
+### 4.5 Engineering requirements that follow
+
+`[MEASURED]` From §4.1–§4.2, the flight firmware needs:
+
+1. **Airborne-state geofence**, keyed on barometric/GNSS altitude as well as position —
+   not just a country polygon. ~20 kB of polygon table is the smaller half of this.
+2. **Store-and-forward buffer** sized for the *transit duration*, not for a packet.
+   Worst case is a long UK crossing; the buffer must hold derived metrics for it.
+3. **A build without any demodulator**, and a way to prove it is absent — the same
+   discipline as the board gates elsewhere in this repo: the claim must be checkable by
+   something other than the author's assurance.
+4. **TX off means TX off**, verifiable by the receiver: the mute must be confirmable from
+   the ground, not merely intended in firmware.
+
 
 ---
 
-## 5. The data escrow pool
+## 5. Proposed business model: bounded-exclusivity measurement escrow
 
-The operator's proposal: *"something like a mining pool, but rather than aggregating hash
-rate, it aggregates data that people may want to pay for us not to publish."*
+**Status:** proposal, for decision. Not yet built.
+**Supersedes:** the earlier "sell suppression" framing in this document.
 
-Worth taking seriously, but the framing needs separating into two ideas that are
-currently fused — one is strong, one is weak.
+The operator's original idea was *"something like a mining pool, but rather than
+aggregating hash rate, it aggregates data that people may want to pay for us not to
+publish."* That instinct is right about the mechanism and wrong about the product, and
+this section states the corrected model in enough detail to build from.
 
-### 5.1 The strong half: a pool that aggregates *coverage*
+### 5.1 What is actually being sold
 
-A mining pool aggregates work and splits reward pro-rata. The direct analogue here is
-**flight-hours**, not secrecy:
+**Not secrecy. Priority.**
 
-- Participants contribute balloons and receive a share of pool revenue proportional to
-  **verified flight-hours × data quality**.
-- A signed flight log (device key, per-sample signature) makes contribution auditable
-  without revealing the data.
-- The pool solves the operator's real problem: one balloon is a novelty, a fleet is a
-  dataset. Pooling is how a solo operator reaches sellable scale without owning the fleet.
-- Reward splitting is settled from the same commitment scheme used for escrow (§5.2), so
-  the accounting IS the product's audit trail.
+A subscriber buys a **time-bounded head start** on a defined region and time window. At
+the end of the window the data publishes automatically, to everyone, for free. The
+subscriber is buying the interval in which they know something the market does not.
 
-This is a genuinely good structure and it is the part worth building.
+This is the latency-embargo model already used by commercial Earth-observation and
+weather-data operators, with one addition: the embargo is **cryptographically enforced
+rather than promised**.
 
-### 5.2 The weak half: selling suppression
+### 5.2 Why permanent suppression does not work
 
-"Pay me to not publish" has four problems that do not go away with better cryptography:
+Recorded here because it is the reason for the change, not as an aside.
 
-1. **No price floor.** The value is the buyer's fear, and fear decays the moment they
-   learn that non-payment merely results in publication — which is often what they wanted
-   anyway. A product whose downside for the customer is "the status quo" cannot be priced.
-2. **Adverse selection.** The parties who most want data suppressed are usually the ones
-   with something to hide. That selects for a customer base that creates reputational and
-   potentially legal exposure (paying to suppress evidence of pollution, jamming, or an
-   unsafe operation).
-3. **Commitments prove existence, not truth.** A hash commitment proves *a* record existed
-   at time T. It does not prove the sensor was calibrated, that the balloon was where it
-   claimed, or that the measurement is accurate. For escrow to mean anything you need
-   attested capture (signed sensor readings from a known device), which raises hardware
-   cost and mass — and still only proves provenance.
-4. **Ethically backwards for a weather/safety product.** Suppressing GNSS-jamming data is
-   suppressing a safety signal. That is hard to reconcile with the meteorological framing
-   in §4.4 that buys the easier regulatory path.
+1. **No price floor.** The value of suppression is the buyer's fear. Fear collapses the
+   moment the buyer understands that non-payment results in publication — which is often
+   the status quo they were content with. A product whose worst case for the customer is
+   "nothing changes" cannot be priced.
+2. **Adverse selection.** The parties most motivated to suppress atmospheric or RF data
+   are those with something to hide. That is a customer base that creates legal and
+   reputational exposure — paying to bury evidence of jamming, pollution or an unsafe
+   operation.
+3. **A commitment proves existence, not truth.** A hash proves a record existed at time T.
+   It does not prove the sensor was calibrated or that the balloon was where it claimed.
+4. **It conflicts with the only regulatory path this platform has.** §4.4: the cross-border
+   exemption requires the balloon be "used exclusively for meteorological purposes".
+   Selling suppression of a safety signal sits badly with that claim, and the mismatch is
+   exactly what fails under scrutiny.
 
-### 5.3 The version that works: measurement escrow with bounded exclusivity
+Bounded exclusivity removes all four. There is a price (a head start has a computable
+value), no adverse selection (everyone eventually gets the data), no truth claim beyond
+provenance, and publishing remains the default.
 
-Keep the mechanism, replace permanent suppression with a **time-bounded private window**:
+### 5.3 The mechanism
 
-- The pool publishes, per epoch, a Merkle root over signed observation commitments. The
-  root is public and timestamped — so the *existence and integrity* of the dataset is
-  publicly verifiable even while contents are sealed.
-- A subscriber can commission a region/time window and hold it **exclusive for N days**
-  (e.g. 14), then it auto-publishes. They are buying priority and a head start, not
-  permanent secrecy. This is the latency-embargo model (§3.6) with cryptographic teeth.
-- A **threshold release** (Shamir-split key among `k` of `n` pool operators) means no
-  single party — including the operator — can suppress data unilaterally or reveal it
-  early. That is the actual innovation, and it is what makes the pool trustworthy to
-  buyers and to the public at the same time.
-- If a commission is unpaid at the deadline, publication is automatic and permissionless.
-  The buyer's incentive is to pay for the window they need, not to hold data hostage.
+**Per flight epoch:**
 
-This preserves the operator's instinct — pay to control publication — while removing the
-adverse selection, the pricing collapse, and the ethical conflict. It also produces a
-**public good** (a verifiable, timestamped atmospheric and RF record) which is precisely
-the thing that makes grant funding (§3.7) and academic collaboration plausible.
+1. The payload signs each observation (Ed25519 or ECDSA-P256, 64 B).
+   `[MEASURED]` at 464 B/record + 64 B signature, 2400 records over 40 h = **1.27 MB**,
+   which is 16% of an 8 MB budget. Per-record signing fits.
+2. At the end of each epoch the payload publishes a **Merkle root** over that epoch's
+   records, plus the record count and the epoch's region cell. Root only — no contents.
+3. The root goes into a **public append-only log** with a timestamp. From that moment the
+   dataset's existence, size and integrity are publicly verifiable and cannot be
+   retroactively denied or altered. This is the part that makes the pool trustworthy to a
+   buyer *and* to the public simultaneously.
+4. The epoch's symmetric content key is **Shamir-split `k`-of-`n`** across independent
+   pool operators. No single party — including the founder — can open the data early or
+   suppress it.
+5. A subscriber commissions a window and receives the shares needed to decrypt
+   **at the end of the embargo**, or earlier only if the threshold agrees.
+6. **Publication is the default and requires no action.** At embargo expiry, shares are
+   released permissionlessly and the data is public. Non-payment costs the buyer nothing
+   except the head start they did not buy.
 
-### 5.4 What to build first, if this is pursued
+The critical property: **suppression requires positive cooperation from a threshold of
+independent parties; publication requires none.** That asymmetry is what removes the
+adverse selection, and it is the whole design.
 
-1. Signed-observation firmware (device key, per-record signature) — needed for both the
-   pool accounting and any escrow claim. `[MEASURED]` Sizing: ECDSA-P256 (or Ed25519)
-   signatures are 64 B raw. At 1 record/min for 40 h that is 2400 records × 144 B =
-   **0.35 MB, i.e. 4.3% of an 8 MB budget — per-record signing is affordable.** An
-   hourly Merkle root (40 roots × 96 B ≈ 4 kB) is cheaper still but adds a second
-   format to verify; per-record signatures are simpler and fit, so prefer them unless
-   the record rate rises above ~1 Hz.
+### 5.4 The pool: who contributes and who is paid
 
-   *Correction recorded: an earlier draft of this document claimed per-record signing
-   needed ~9 MB and was unviable. That was wrong arithmetic, caught by re-checking, not
-   by reasoning. The 9 MB figure came from a mis-scaled record count.*
-2. An append-only public log of roots (any cheap transparency-log service).
-3. The pro-rata reward ledger from verified flight-hours.
-4. Only then: the exclusivity marketplace.
+This half of the original idea survives intact and is the commercially important part.
+
+- Participants contribute balloons and are paid **pro-rata on verified flight-hours ×
+  data quality**, not on secrecy sales.
+- A signed flight log makes contribution auditable **without revealing content** — the
+  same commitment scheme as §5.3, so pool accounting and product audit are one artefact.
+- This is how a solo operator reaches sellable scale: one balloon is a novelty, a fleet is
+  a dataset, and a pool is a fleet without owning it.
+
+Reward weight should be a published formula. An unpublished split is a reason not to join.
+
+### 5.5 Unit economics — and what they say about the sequence
+
+`[MEASURED]` One flight yields **1.11 MB** of derived metrics (464 B/record, 1/min, 40 h).
+
+`[ASSUMED — must be replaced with real quotes]` balloon EUR 60, launch EUR 40, 30% loss
+rate → **EUR 143 per flight that returns usable data**.
+
+| subscribers × price | gross/month | flights/month funded |
+|---|---|---|
+| 10 × EUR 250 | 2 500 | 17.5 |
+| 30 × EUR 600 | 18 000 | 126 |
+| 60 × EUR 600 | 36 000 | 252 |
+
+**This table is the most useful thing in the document, and its message is the opposite of
+the obvious one.** At EUR 18 000/month the pool could fund 126 flights a month. A single
+operator launching 100 balloons in a year manages ~8/month.
+
+**The binding constraint is launch capacity, not data price.** Which means:
+
+- A subscription feed cannot be the first product, because there is not enough flight
+  volume to make a feed worth subscribing to.
+- The first product must be **sellable from a handful of flights** — a commissioned
+  campaign or a validation report, which is what §3.3 (NTN link testing) already is.
+- The pool and the escrow marketplace become relevant only once flight volume exists,
+  and flight volume is what the *first* revenue has to buy.
+
+So the escrow model is correct and is **stage 3, not stage 1**. Stating that plainly is more
+useful than presenting it as the opening move.
+
+### 5.6 What must be built, in order
+
+1. **Signed-observation firmware** with per-record signatures. Needed for pool
+   accounting *and* escrow; without it neither is auditable. `[MEASURED]` 1.27 MB/flight.
+2. **Merkle root publication** to an append-only log. Small; no blockchain required.
+3. **Reward ledger** from verified flight-hours, with a published formula.
+4. **Threshold key custody** — Shamir split across at least three independent operators,
+   with a documented release procedure. This is operational trust, not code, and it is the
+   part most likely to be underestimated.
+5. **The exclusivity marketplace** — last, and only after 1–4 run without the marketplace
+   existing.
+
+### 5.7 Honest risks
+
+1. **Is there demand for a head start on this data at all?** The measured telemetry budget
+   supports GNSS C/N0 and wind, not spectrum capture. Whether anyone pays for a 14-day
+   head start on *that* is a hypothesis, not a finding. The pilot in §3.3 tests it cheaply.
+2. **Threshold custody needs at least three parties willing to hold shares** for a
+   one-person project. If they cannot be found, the model degrades to "trust the founder",
+   which restores the adverse-selection problem it was designed to remove.
+3. **The met-exemption conflict is unresolved.** §4.4 conditions the cross-border exemption
+   on exclusive meteorological use. An escrow marketplace selling RF windows is a stretch
+   for that description. This needs a decision, not a footnote.
+4. **Nothing here has been discussed with a potential buyer.** Every price in §5.5 is
+   assumed. The document should not be read as evidence of a market.
 
 ---
-
 ## 6. Recommended sequence
 
 Ranked by (evidence of demand) ÷ (engineering still needed):
 
-1. **NTN / satellite link testing pilots.** Cheapest to sell, needs no new hardware, uses
-   flights already happening, and produces a report rather than a service promise.
+The sequence is driven by the finding in §5.5: **the binding constraint is launch
+capacity, not data price.** A subscription product needs flight volume that does not exist
+yet, so a feed cannot be the first thing sold.
+
+1. **NTN / satellite link testing pilots (§3.3).** Sellable from a handful of flights —
+   which is exactly what is available. No new hardware, uses launches already happening,
+   delivers a report rather than an uptime promise. This is stage 1 because it is the only
+   product that works at *current* flight volume.
 2. **Grant applications (§3.7)** targeting GNSS-interference monitoring. Non-dilutive,
-   does not require a customer, and funds the fleet that everything else needs.
-3. **GNSS C/N0 + wind track dataset**, sold as delayed-open / real-time-paid (§3.6). This
-   is the only *product* that the measured telemetry budget actually supports.
-4. **Escrow pool (§5.3)**, once there is a fleet and a signed-record format. Not a v1.
+   needs no customer, and funds the fleet that everything after this needs. Run in
+   parallel with 1, not after it.
+3. **Signed-observation firmware (§5.6.1)** — build it now even though the marketplace is
+   far off, because every flight without signatures is data that cannot later enter the
+   pool or be sold with provenance.
+4. **GNSS C/N0 + wind dataset** as delayed-open / real-time-paid (§3.6), once there are
+   enough flights that a feed is worth subscribing to.
+5. **Escrow pool and exclusivity marketplace (§5)**, last. Stage 3 by construction, not by
+   preference.
 
 Do **not** pursue: raw I/Q spectrum products, FLRC imaging, or IoT muling — all blocked
 by mass, energy, or airtime economics as measured in §2.
