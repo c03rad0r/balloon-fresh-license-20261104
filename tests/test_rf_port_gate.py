@@ -108,7 +108,18 @@ def test_rf_port_gate_controls():
     __main__ guard this module executed at import time on a runner with no pcbnew and aborted
     collection with SystemExit(1) -- INTERNALERROR, "no tests ran". The gate was fine; the
     test file was written as a script and collected as a module.
+
+    WHY skip AND NOT fail: the `test` job deliberately runs WITHOUT native KiCad, to prove the
+    stdlib-only parts of the repo still work there. The gate needs pcbnew to read a board, so in
+    that job it cannot reach a verdict. Skipping is honest -- the controls are run for real in
+    pcb-pipeline, which does have pcbnew. Reporting a failure here would be reporting an
+    environment fact as a defect.
     """
+    import pytest
+    try:
+        import pcbnew  # noqa: F401
+    except Exception:
+        pytest.skip("pcbnew not available in this job; the controls run for real in pcb-pipeline")
     results = run_controls()
     assert report(results) is True
 

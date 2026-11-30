@@ -1,8 +1,8 @@
-# ADR-152 — Deleting the retired RF chain is a rewiring, not a deletion
+# ADR-154 — Deleting the retired RF chain is a rewiring, not a deletion
 
 **Status:** PROPOSED
 **Date:** 2026-11-30
-**Depends on:** ADR-149 (rescope, retired the analogue chain), ADR-151 (two LR2021s)
+**Depends on:** ADR-149 (rescope, retired the analogue chain), ADR-153 (two LR2021s)
 **Blocks:** any netlist regeneration for the base station
 
 ---
@@ -60,7 +60,7 @@ datasheet before any netlist regeneration. See open question 5.
 
 ### D1 — The seven MCU pads must be assigned, not left dangling
 
-Retiring the chain frees **7 RP2040 pads** (measured: 7, 18, 19, 20, 21, 22, 50), and ADR-151
+Retiring the chain frees **7 RP2040 pads** (measured: 7, 18, 19, 20, 21, 22, 50), and ADR-153
 needs:
 
 ```
@@ -108,7 +108,7 @@ The two artifacts still disagree, and both cannot be right.
 1. Delete 30 components and their nets from `gen_base_station_netlist.py`.
 2. Reassign RP2040 pads 29–32, 34, 38 to the LR2021 SPI/control lines per D2.
 3. Delete the three 5 V rails and their filters.
-4. Add `U_RADIO_LF` and `U_RADIO_HF` (ADR-151).
+4. Add `U_RADIO_LF` and `U_RADIO_HF` (ADR-153).
 5. Regenerate netlist → schematic → run `base_station_parity.py` → reassign PCB nets → re-route.
 
 ### Unchanged
@@ -121,7 +121,7 @@ The two artifacts still disagree, and both cannot be right.
 1. **The regulator.** Fixed `TPS62163` or adjustable `TPS62162` + divider? Operator decision.
 2. **Which two NC pads** take the last two radio signals.
 3. **IRQ sharing** vs polling.
-4. **Does the ground station need its own SX1280 for ranging?** ADR-151 §"Open questions"
+4. **Does the ground station need its own SX1280 for ranging?** ADR-153 §"Open questions"
    records that ranging needs a 2.4 GHz radio at both ends and the repo never says whether
    ground ranging exists.
 5. **Which RP2040 pad mapping is correct?** The generator and the routed board disagree

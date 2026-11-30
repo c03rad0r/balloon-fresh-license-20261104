@@ -1,4 +1,4 @@
-# ADR-151 — Full duplex needs TWO LR2021s, and it retires the SX1276
+# ADR-153 — Full duplex needs TWO LR2021s, and it retires the SX1276
 
 **Status:** PROPOSED
 **Date:** 2026-11-30

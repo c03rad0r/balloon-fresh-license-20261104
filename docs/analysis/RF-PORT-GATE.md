@@ -136,6 +136,6 @@ returning PASS for that part.
   castellated module pads with no net, so a wire can be hand-soldered to the module's own pad.
   That is a bench bodge, not a product.
 - **The base station is unaffected in geometry** — its RF section has to be netted for the first
-  time anyway, which is exactly when ADR-151's two-LR2021 change is nearly free.
+  time anyway, which is exactly when ADR-153's two-LR2021 change is nearly free.
 - **Every future board** gets this check automatically from the moment it is committed with a
   radio on it.
