@@ -316,6 +316,47 @@
     "tracker/hardware/export_fab_files.py",
     "tracker/hardware/check_order_files.py"
    ]
+  },
+  {
+   "id": "application_mcu",
+   "name": "Application MCU on the flight board (the non-radio MCU)",
+   "owner": "docs/adr/089-application-mcu-esp32-s3.md",
+   "canonical": "ESP32-S3-WROOM-1U (N8R8: 8 MB flash, 8 MB octal PSRAM)",
+   "anchors": [
+    {
+     "file": "docs/adr/089-application-mcu-esp32-s3.md",
+     "regex": "ESP32-S3-WROOM-1U"
+    },
+    {
+     "file": "tracker/hardware/connectivity/v11_pinmap.reg",
+     "regex": "ESP32-S3-WROOM-1U"
+    }
+   ],
+   "who_else_asserted": "docs/adr/001-esp32-c3-as-mcu.md and docs/adr/026-dual-mcu-radio-architecture.md both name ESP32-C3 as the application MCU, while the schematic (v11_flight.kicad_sch: 12 ESP32-S3 strings, 0 ESP32-C3) and the pinmap have carried the ESP32-S3-WROOM-1U for some time. Nothing named a winner until 2026-11-30, when ADR-089 superseded the application-MCU half of ADR-026 at the operator's direction ('use esp32 s3'). ADR-026's dual-MCU split and its SPI-throughput measurement are NOT superseded: RP2040 remains the radio processor.",
+   "forbid": [
+    {
+     "id": "F-MCU-1",
+     "regex": "(application MCU|app MCU)[^\\n]{0,40}ESP32-C3",
+     "note": "a live claim that the flight board's APPLICATION MCU is the C3. History that merely mentions the C3 (ADR-001/026/102/106/107) is out of scope by construction: this forbids the phrase pairing, not the part name, because a bare 'ESP32-C3' regex cannot tell a live assertion from a record of what was superseded."
+    }
+   ],
+   "scan": [
+    "tracker/hardware/connectivity/v11_pinmap.reg",
+    "tracker/hardware/schematics/flight_board/v11_flight.kicad_sch",
+    "docs/adr/089-*.md",
+    "docs/v9-BOM.md",
+    "AGENTS.md"
+   ],
+   "exempt": [
+    {
+     "glob": "docs/adr/001-*.md",
+     "reason": "ADR-001 is the record that CHOSE the C3. ADR-089 supersedes it; it must be allowed to say C3 because saying it is its historical content."
+    },
+    {
+     "glob": "docs/adr/026-*.md",
+     "reason": "ADR-026 is the dual-MCU record whose application-MCU half ADR-089 supersedes. Its SPI-throughput measurement and RP2040-radio reasoning stand, so the record stays; only its C3 naming is historical."
+    }
+   ]
   }
  ]
 }
