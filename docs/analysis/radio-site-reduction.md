@@ -134,8 +134,24 @@ operator. Note that ranging already has its own dedicated radio (SX1280), so `U_
 ## 6. Open items (`TODO(unverified)`)
 
 1. Whether the second LR2021 is required for redundancy — **operator decision**, not measurable.
-2. Actual area recovery on the 42×46 outline: 3.176 cm² is the courtyard, but the *outline* only
-   shrinks if that area is on the critical dimension. **The board is 42.15 × 46.10 mm; removing
-   3.18 cm² may not change either dimension.** Not measured.
+2. **RESOLVED — the outline does NOT shrink.** Measured on the 42×46 board
+   (`hub_chip_level_42x46_full.kicad_pcb`, 42.15 × 46.10 mm): the parts span x −0.63…40.91 and
+   y 0.50…45.00, i.e. **margins of L −0.63 / R 1.23 / T 0.50 / B 1.10 mm**. Every extreme is set by
+   a part that is **not** `U_C`:
+
+   | extreme | set by |
+   |---|---|
+   | LEFT | `J_W3` (wing tab, must be on the edge by construction) |
+   | RIGHT | `U2` (F33), `J1`/`J2` area |
+   | TOP | `U` (C3-MINI), `U1` (RP2040-Zero), `U2` |
+   | BOTTOM | `HW1` (mounting hole) |
+
+   `U_C` is in the **interior**. Deleting it returns **free area** — which is valuable, because free
+   area is what lets a router work — but it moves **neither dimension**. At 42.15 × 46.10 mm the
+   board is already on its critical dimension, and it is `J_W3` and the mounting holes that hold it
+   there, not the spare radio.
+
+   **So the honest benefit of deleting `U_C` is routing room and 6 ERC errors, not a smaller board,
+   and not the 0.405 g** (mass only falls if the outline falls).
 3. **RESOLVED** — `U_LORA1280` role = SX1280 **2.4 GHz ranging** (ADR-034 role table), and the
    operator has decided it stays (2026-11-30). No longer open.
