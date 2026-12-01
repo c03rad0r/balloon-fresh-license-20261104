@@ -112,3 +112,4 @@ fp-info-cache
 ~*.kicad_pcb.lck
 *-batch*.json
 *-ckpt*.kicad_pcb
+docs/analysis/base-station-adr149/base_station_holed_62x46.kicad_pcb
