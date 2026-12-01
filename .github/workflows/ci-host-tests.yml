@@ -425,6 +425,10 @@ jobs:
           fi
           echo "rf-port-gate: PASS"
 
+      - name: Reject wrong MCU identity before RP2040 pin checks
+        run: |
+          /usr/bin/python3 -m pytest tests/test_rp2040_identity.py tests/test_rp2040_pad_gate.py -q
+
       - name: RF port gate controls (proves PASS, FAIL and REFUSE all work)
         run: |
           # AGENTS Rule 7 in both directions: a gate that can only fail carries no information,

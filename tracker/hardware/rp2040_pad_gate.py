@@ -142,6 +142,13 @@ def main() -> int:
         print("REFUSED: %s has no footprint %s" % (path, ref))
         return 2
 
+    identity = str(fp.GetFPID().GetLibItemName())
+    # Reference names and generic QFN geometry do not identify silicon. Fail closed
+    # before interpreting any pad; the synthetic control uses test:RP2040.
+    if identity not in {"RP2040-QFN-56", "RP2040"}:
+        print("REFUSED: %s footprint %s is not a supported RP2040 identity" % (ref, identity))
+        return 2
+
     pads = {}
     for p in fp.Pads():
         try:
