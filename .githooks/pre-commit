@@ -23,6 +23,11 @@
 #     SKIP_FAB_GUARD=1 skips entirely (last resort; says so loudly).
 set -uo pipefail
 
+# RF enforcement is independent of the legacy fab-guard override.
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 1
+cd "$ROOT" || exit 1
+/usr/bin/python3 "$ROOT/scripts/git-hooks/pre-commit-rf.py" || exit 1
+
 if [ "${SKIP_FAB_GUARD:-}" = "1" ]; then
     echo "fab-guard: SKIPPED via SKIP_FAB_GUARD=1 -- the fab readiness gates did NOT run."
     exit 0
