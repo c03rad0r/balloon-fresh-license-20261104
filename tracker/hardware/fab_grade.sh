@@ -141,6 +141,11 @@ print("  VERDICT:", "NOT ORDERABLE" if bad else "CLEAN")
 sys.exit(1 if bad else 0)
 PY
 RC=$?
+# DRC cleanliness is necessary, never sufficient for an assembled radio system.
+# Evidence must bind to the FINAL filled board, not the pre-routing input.
+"$PY" "$HERE/rf_handoff.py" --readiness "$FILLED"
+RF_RC=$?
+if [ "$RF_RC" -ne 0 ]; then RC="$RF_RC"; fi
 echo
 echo "chain artifacts in $OUT"
 if [ "$RC" -ne 0 ]; then

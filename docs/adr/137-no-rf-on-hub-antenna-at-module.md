@@ -17,7 +17,11 @@ and the `ANT*` copper on `hub_board_v10.kicad_pcb`
 > straight to their UFL ports so that we don't need to do any RF design here on our circuit
 > board."*
 
-**Rule: the hub carries NO RF design.** No controlled-impedance traces, no matching networks, no
+**Rule: the hub carries NO RF design.** For current assembly readiness the stricter
+2026-12-02 requirement in §7.5 applies: purchased NiceRF F33 LR2021 and SX1280
+assemblies with populated module-native coax ports and standard 50 Ω cables.
+The historical pin/integrated-antenna alternatives below do not waive that requirement.
+No controlled-impedance traces, no matching networks, no
 baluns, no antenna feed runs on our PCB. The radio module owns all of it. An antenna (or a U.FL
 pigtail) attaches **at the module**:
 1. directly to the module's own antenna pin/castellation, or
@@ -275,3 +279,57 @@ rather than on a verdict.
 
 The suite includes positive controls: an RF copper zone must fail, a real `Diode_SMD:D_SMA` must
 **not** fail, and per-board verdicts must stay independent.
+
+### 7.5 Assembly evidence gate (2026-12-02)
+
+The current required assembly is **NiceRF LoRa2021F33-2G4 (LR2021) plus SX1280**,
+with all RF/matching on purchased assemblies, fitted native coax ports and standard
+50 Ω cables. Carrier connections are power/digital only. ANT pad documentation,
+chip capabilities and family marketing are not connector-population evidence.
+The [evidence audit](../analysis/radio-assembly-evidence.md) leaves exact ordering
+variants/ports/cables **BLOCKED**, including an EBYTE SX1280/SX1281 documentation conflict.
+
+`rf_handoff.py --readiness BOARD` checks carrier policy **and** reads
+`BOARD-without-.kicad_pcb.radio-assembly.json`. Exit 1 means blocked; unreadable
+board remains exit 2. Default mode still serves changed-board policy CI and emits
+`ASSEMBLY READINESS: NOT CHECKED`; it is never a release certificate.
+`fab_grade.sh` now invokes readiness on the final filled board and propagates its
+failure even after clean DRC. Evidence must be reviewed against that final artifact;
+no automatic hash refresh/copy from a pre-routing input is allowed.
+
+Schema v1 (positive examples are synthetic tests, not approved hardware):
+
+- Root: `schema_version: 1`, `board_sha256` of exact board bytes, `radios` list.
+- Exactly one role `f33_lr2021` with manufacturer `NiceRF`, model
+  `LoRa2021F33-2G4`, chip `LR2021`; one `sx1280` with chip `SX1280`.
+- Each: nonempty `manufacturer`, `model`, exact `ordering_code`, distinct
+  `carrier_ref` (real module footprint or digital interface header),
+  `assembly_type: purchased_module`, `all_rf_on_module: true`.
+- Each `evidence` object requires `ordering`, `bands`, `power`, `spi`, `mounting`,
+  `rf_boundary`. Each claim record has `status: verified`, `manufacturer_url`
+  (HTTPS), `locator` (page/table/section), `reviewer`, `value` (exact variant claim).
+- `ports`: F33 requires `sub_ghz` and `2g4`; SX1280 requires `2g4`.
+  Each port has `name`, `connector` (explicit enum in `COAX_MATES`),
+  `populated: true`, `impedance_ohm: 50`, and an `evidence` claim record.
+- Each port's `cable` has exact `ordering_code`, `impedance_ohm: 50`, `module_end`,
+  `antenna_end`, `antenna_port`, and `mating_verified` claim record. Both ends must
+  match the explicit standard/polarity mating map; unknown miniature series block.
+- No prose waiver, including `.adr137-allow`, authorizes assembly readiness.
+
+**What this does NOT prove:** completeness of structured review records is not
+truth of their contents. An HTTPS URL is not automatically manufacturer authority;
+reviewers must verify source ownership, exact SKU/population, ratings and mechanical
+fit before marking verified. Interfaces must be radio/module footprints or connector
+headers with at least six distinct assigned nets (power/ground/four SPI); this rejects
+passive and ground-only placeholders. Board hash plus interface presence is not full
+pin-map/routing proof. RF qualification, acquisition/physical inspection, thermal
+endurance, antenna tests, EMC/legal and flight gates remain separate. The result
+says `ASSEMBLY EVIDENCE: COMPLETE (not RF qualification)`, never “flight ready”.
+No claim is made that every historical release script now uses this contract.
+
+Run both levels:
+
+```bash
+/usr/bin/python3 -m pytest tests/test_radio_assembly_readiness.py tests/test_adr137_rf_enforcement.py -q
+/usr/bin/python3 tracker/hardware/rf_handoff.py --readiness <final-board>.kicad_pcb
+```
