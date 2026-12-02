@@ -16,33 +16,18 @@
     "    jack pad itself. U_RADIO (RFM96W) has 18 pads and 0 netted.",
     "",
     "These are the reason the gate exists: every one of these boards reported",
-    "unconnected_items: 0, because a pad with no net is not an unconnected item."
+    "unconnected_items: 0, because a pad with no net is not an unconnected item.",
+    "",
+    "TIGHTENED 2026-12-01: the two base-station entries (RF_2450_TX / RF_433_ANT",
+    "single-member) are removed because the defect is FIXED -- both SMA jacks were",
+    "deleted under ADR-137 and those nets no longer exist. The gate refused to pass",
+    "until this list was shrunk, which is the anti-permanent-waiver rule working.",
+    "",
+    "EMPTIED 2026-12-01: ADR-090 demoted the 'RF pin netted to nothing' condition to a",
+    "printed note rather than a failure, because under ADR-137 a radio whose antenna",
+    "attaches at the MODULE is SUPPOSED to have no RF copper on our laminate. All three",
+    "v11 entries were that same shape. The list is empty on purpose; an entry here now",
+    "means a genuine unfixed defect, so it must never grow back for an ADR-137 board."
   ],
-  "known": [
-    {
-      "board": "base_station_routed_final.kicad_pcb",
-      "id": "RF_2450_TX:single-member",
-      "detail": "RF net has one member and connects nothing"
-    },
-    {
-      "board": "base_station_routed_final.kicad_pcb",
-      "id": "RF_433_ANT:single-member",
-      "detail": "RF net has one member and connects nothing"
-    },
-    {
-      "board": "hub_board_v11_stage1.kicad_pcb",
-      "id": "U2:no-rf-port",
-      "detail": "documented RF pins 9/10 carry no net"
-    },
-    {
-      "board": "hub_board_v11_stage1.kicad_pcb",
-      "id": "U3:no-rf-port",
-      "detail": "documented RF pins 9/10 carry no net"
-    },
-    {
-      "board": "hub_board_v11_stage1.kicad_pcb",
-      "id": "U_C:no-rf-port",
-      "detail": "documented RF pins 9/10 carry no net"
-    }
-  ]
+  "known": []
 }

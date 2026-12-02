@@ -17,12 +17,33 @@ WHY THIS GATE EXISTS
 
     This gate models the missing thing instead: a declared RF port that leads nowhere.
 
-THE RULE, STATED PRECISELY
-    For a radio whose RF port pins are documented, AT LEAST ONE of those pins must carry a net,
-    and that net must join at least two pads and carry at least one track. Not "all pins": a
-    single-band use of a dual-band module legitimately nets only one port. Requiring all fails a
-    correct board, which makes a gate that looks strict and carries no information -- proven by
-    control C1 in tests/test_rf_port_gate.py.
+THE RULE, STATED PRECISELY -- AS AMENDED BY ADR-137, WHICH IS THE WINNER
+    ADR-137 (accepted 2026-10-25, operator decision) says the board carries NO RF design: the
+    antenna attaches at the radio MODULE, which is a purchased assembly containing its own
+    matching network and its own antenna port. Our laminate carries power and digital control.
+
+    This gate used to require the OPPOSITE: that a radio's RF pin be netted to at least two pads
+    and one track -- i.e. that RF copper run across our board to a connector we soldered. Its own
+    control C1 asserted "radio RF pad IS netted to a jack -> must PASS". That is the topology
+    ADR-137 rejects, so the two gates contradicted each other and this one pointed the wrong way.
+    ADR-137 is the operator's decision and the newer authority, so it wins (ADR-090 records the
+    contradiction and the winner rather than leaving it silent).
+
+    AMENDED RULE, in two parts:
+
+      (a) ADR-137 SHAPE -- if a radio's documented RF pin IS netted, the net must not terminate at
+          an antenna connector on our laminate. `check_adr137_no_board_rf.py` enforces the
+          connector ban directly; this gate reports it as a defect here too so one run surfaces
+          both facts.
+
+      (b) The ORIGINAL question is retained, DEMOTED, because it is still worth knowing: a radio
+          whose RF pin is netted to nothing at all is either (i) correct under ADR-137 -- the
+          module's own port is the interface and our board should not touch it -- or (ii) a real
+          omission. The gate cannot tell those apart from the board alone, so it prints the fact
+          and does NOT fail on it. Failing on it is what made a correct ADR-137 board red.
+
+    The baseline (rf_port_baseline.json) therefore no longer gates the ADR-137 shape. It is kept
+    for the historical single-member records and may shrink only.
 
     For a radio whose RF port pins are NOT documented in this repo, the gate says so out loud
     and does not pretend to have checked. Guessing a pin number from layout position is how the
@@ -162,11 +183,13 @@ def main():
             netted = [(n, pads[n]) for n in rf_pins
                       if n in pads and pads[n].GetNetCode() > 0]
             if not netted:
-                print("  radio %-9s %-24s FAIL no RF port netted (documented pins %s)"
+                # ADR-137 demotion: under the rule that the antenna attaches AT THE MODULE, a
+                # radio whose RF pin carries no net on our board is the EXPECTED shape. Printing
+                # it keeps the information; failing on it was the contradiction that made a
+                # correct board red. See docs/adr/090-enforce-adr137-no-board-rf.md.
+                print("  radio %-9s %-24s RF pin(s) %s not netted on our board"
                       % (ref, (val or fpid)[:24], "/".join(map(str, rf_pins))))
-                all_defects.append({"board": board, "id": "%s:no-rf-port" % ref,
-                                    "detail": "documented RF pins %s carry no net"
-                                              % "/".join(map(str, rf_pins))})
+                print("              correct under ADR-137 (antenna attaches at the module)")
                 continue
 
             bad = False

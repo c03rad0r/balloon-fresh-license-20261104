@@ -322,6 +322,10 @@ GATES = [
     # pad items and treating the 4 track items as the same class of noise. This gate makes
     # that impossible: it refuses any board carrying a track within 0.50 mm of, or across,
     # a wing-socket cavity edge.
+    # ADR-137 enforcement (added after 9 days of the ADR being unenforced while the routed base
+    # station carried two SMA jacks on orphan RF nets). Refuses any antenna connector on our
+    # laminate without a recorded reason, and any RF net that connects nothing.
+    ("check_adr137_no_board_rf.py", []),
     ("check_socket_edge_tracks.py", []),
     # ADR-143 (PROPOSED 2026-11-07): H/V lane discipline, assigned by STACK POSITION
     # (F.Cu=H, In1.Cu=V, In2.Cu=H, B.Cu=V), never by KiCad layer ID -- on these boards every

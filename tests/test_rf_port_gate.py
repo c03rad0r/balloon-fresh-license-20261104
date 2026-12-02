@@ -66,17 +66,32 @@ def run_controls():
     os.makedirs(OUT, exist_ok=True)
     results = []
 
-    # C1: wired -> PASS
-    c1 = os.path.join(OUT, "c1_wired.kicad_pcb")
-    open(c1, "w").write(make_board(True))
-    rc, last = run(c1)
-    results.append(("C1 wired radio -> must PASS", rc, 0, last))
+    # CONTROLS RE-BASED ON ADR-137 (2026-12-01). The previous pair asserted the OPPOSITE of the
+    # operator's decision: C1 required "radio RF pad IS netted to a jack" to PASS, i.e. that we
+    # solder a coax connector to our laminate and run RF copper to it. ADR-137 rejects exactly
+    # that. ADR-090 records the contradiction; ADR-137 wins.
+    #
+    #   C1  radio RF pin unnetted, no connector on board  -> PASS  (the ADR-137 shape)
+    #   C2  RF copper running to an SMA jack on OUR board -> FAIL  (the shape ADR-137 forbids)
+    #   C3  missing file                                  -> REFUSE
+    #
+    # C1 is still the anti-stub control: it proves the gate can pass a correct board.
 
-    # C2: unwired -> FAIL
-    c2 = os.path.join(OUT, "c2_unwired.kicad_pcb")
-    open(c2, "w").write(make_board(False))
-    rc, last = run(c2)
-    results.append(("C2 unwired radio -> must FAIL", rc, 1, last))
+    # C1: ADR-137 shape -- antenna attaches at the module, nothing on our laminate
+    c1 = os.path.join(OUT, "c1_module_only.kicad_pcb")
+    open(c1, "w").write(make_board(False))
+    rc, last = run(c1)
+    results.append(("C1 module-only, no jack -> must PASS", rc, 0, last))
+
+    # C2: RF copper to a carrier-mounted SMA jack. rf_port_gate no longer owns this rule -- the
+    # ADR-137 gate does (ADR-090 separated the two questions). So the control must exercise the
+    # gate that actually owns the ban, or it tests a rule nothing enforces.
+    c2 = os.path.join(OUT, "c2_jack_on_board.kicad_pcb")
+    open(c2, "w").write(make_board(True))
+    adr137 = os.path.join(os.path.dirname(GATE), "check_adr137_no_board_rf.py")
+    p2 = subprocess.run([PY, adr137, c2], capture_output=True, text=True)
+    results.append(("C2 RF copper to our SMA jack -> must FAIL", p2.returncode, 1,
+                    (p2.stdout or "").strip().splitlines()[-1] if p2.stdout.strip() else ""))
 
     # C3: missing -> REFUSE
     rc, last = run(os.path.join(OUT, "does_not_exist.kicad_pcb"))
