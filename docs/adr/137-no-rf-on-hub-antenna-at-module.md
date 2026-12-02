@@ -2,7 +2,7 @@
 
 > Numbered **137** on 2026-10-25. Verified free with `scripts/adr_next_number.py --number 137`.
 
-**Status:** Accepted (operator decision, 2026-10-25)
+**Status:** Accepted (operator decision, 2026-10-25); **enforced since 2026-12-02** — see §7
 **Supersedes:** ADR-004 §Yagi-on-wing (already V2), ADR-034/040 RF provisioning remnants,
 and the `ANT*` copper on `hub_board_v10.kicad_pcb`
 **Relates:** ADR-136 (hub interface/routing sequence), ADR-129 D5 (old `RF_FEED` repurposed)
@@ -206,3 +206,72 @@ assuming the pads were the whole problem.
 - A stale note: ADR-046 §2.4 and ADR-004 still describe an `RF_FEED` on the wing tab. ADR-134
   removed it from the wing and ADR-129 D5 repurposed the hub pad as `CUT_SENSE_W<n>`. This ADR
   closes the last of that thread.
+
+---
+
+## 7. ENFORCEMENT (added 2026-12-02)
+
+ADR-090 is the record that decides *how* this rule is enforced, and it landed first. This
+section does not restate it: it records the one gap ADR-090 leaves open, and states the scope
+limit that both records share.
+
+### 7.1 The gap ADR-090 leaves
+
+`tracker/hardware/check_adr137_no_board_rf.py` (ADR-090) refuses an antenna connector on our
+laminate and an RF net that connects nothing. It does not decide what `rf_handoff.py` does, and
+`rf_handoff.py` still contradicted this ADR in three ways on 2026-12-02:
+
+- its docstring permitted a carrier connector outright — *"What the PCB may still contain is the
+  CONNECTOR"* — the loophole §1's narrow reading left open;
+- its radio check **printed** `<- NOT WIRED` for a radio with zero netted pads while leaving the
+  exit status at 0, so a message that could not change the verdict accompanied a PASS;
+- it examined tracks only, never **copper zones**, on RF-named nets.
+
+Measured on the then-reference board: `J_433_RX` and `J_2450_TX` (Amphenol 132134-10) each alone
+on an antenna-named net with zero segments, `U_RADIO` at 0/18 pads netted, and the gate reporting
+**PASS**. ADR-090 removes the jacks from that board; it does not correct the validator's verdict
+logic, which is what this change does.
+
+### 7.2 What the validator now checks
+
+`rf_handoff.py` is the second, independent validator of this ADR. It fails on:
+
+- a board-mounted coaxial connector (`SMA`, `U.FL`, `IPEX`, `MMCX`, `COAX`), classified by
+  connector library or `J*`/`P*` reference **and** a coax hint in the footprint name, so
+  `Diode_SMD:D_SMA` is not a false positive (a test pins this);
+- any track, via **or copper zone** on an RF-named net;
+- a radio footprint with **zero** netted pads.
+
+It must **refuse** (exit 2), not pass, when a board cannot be read.
+
+**Carrier-policy PASS is not assembly readiness.** The gate deliberately does not require RF
+copper — requiring it would contradict this ADR — and it cannot verify that a purchased assembly
+exists, that its connector is populated, or that the cable terminates in an antenna. A fixture
+that assigns arbitrary net names to a radio footprint proves the checker runs; it is not evidence
+that a module works.
+
+### 7.3 Enforcement scope, stated honestly
+
+Both validators run on **changed and new** board artifacts (CI: against the merge base; hook:
+against staged bytes). Historical boards are **not** re-certified by either one's silence: 250+
+artifacts predate both gates, and a green run on an untouched file says nothing about whether it
+complies. Every historical board remains **non-orderable** until audited, and no release gate may
+be made green by substituting an empty carrier for a real one.
+
+The regression fixtures build from `base_station_withradio_62x46.kicad_pcb`, not from the
+post-ADR-090 `base_station_routed_final.kicad_pcb`: the latter no longer carries the jacks, so it
+cannot exercise the boarded-coax control, and building from it would fail on a missing jack
+rather than on a verdict.
+
+### 7.4 Reproduce
+
+```bash
+# this ADR's validator on one board
+/usr/bin/python3 tracker/hardware/rf_handoff.py <board>.kicad_pcb     # 0 pass, 1 fail, 2 refuse
+
+# the regression suite (nine real-board controls, RED and GREEN)
+/usr/bin/python3 -m pytest tests/test_adr137_rf_enforcement.py -q
+```
+
+The suite includes positive controls: an RF copper zone must fail, a real `Diode_SMD:D_SMA` must
+**not** fail, and per-board verdicts must stay independent.
