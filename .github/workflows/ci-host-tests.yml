@@ -413,12 +413,13 @@ jobs:
             echo "--- $board"
             set +e
             /usr/bin/python3 tracker/hardware/rf_port_gate.py "$board"
+            PORT_RC=$?
 
             # ADR-137: no antenna connector on our laminate, no orphan RF net.
             /usr/bin/python3 tracker/hardware/check_adr137_no_board_rf.py "$board"
             RC=$?
             set -e
-            if [ "$RC" -ne 0 ]; then
+            if [ "$PORT_RC" -ne 0 ] || [ "$RC" -ne 0 ]; then
               fail=1
             fi
           done
@@ -441,11 +442,12 @@ jobs:
           set -uo pipefail
           set +e
           /usr/bin/python3 tests/test_rf_port_gate.py
-            /usr/bin/python3 -m pytest tests/test_adr137_no_board_rf.py -q
+          PORT_RC=$?
+          /usr/bin/python3 -m pytest tests/test_adr137_no_board_rf.py -q
           RC=$?
           set -e
           echo "controls rc=$RC (expected 0)"
-          if [ "$RC" -ne 0 ]; then
+          if [ "$PORT_RC" -ne 0 ] || [ "$RC" -ne 0 ]; then
             echo "rf-port-gate controls: a control disagreed with its expected verdict"
             exit 1
           fi
