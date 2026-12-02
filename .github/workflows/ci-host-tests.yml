@@ -346,7 +346,8 @@ jobs:
           TMPDIR: ${{ runner.temp }}
         run: |
           /usr/bin/python3 -c "import pcbnew"
-          /usr/bin/python3 -m pytest tests/test_adr137_rf_enforcement.py -q --tb=short \
+          /usr/bin/python3 -m pytest tests/test_adr137_rf_enforcement.py \
+                                        tests/test_rf_active_commit.py -q --tb=short \
             --junitxml="$RUNNER_TEMP/rf-handoff.xml"
           /usr/bin/python3 -c 'import xml.etree.ElementTree as E; r=E.parse("${{ runner.temp }}/rf-handoff.xml"); t=r.findall(".//testcase"); assert len(t) >= 9 and not r.findall(".//skipped"), "RF controls missing/skipped"'
 

@@ -5,6 +5,12 @@ import shutil
 import subprocess
 import pytest
 
+# The hook refuses when pcbnew is unavailable (by design -- a gate that cannot run must not
+# look green), so these tests can only execute where KiCad's python bindings exist. The
+# KiCad-free `test` job skips them; pcb-pipeline runs them. Same split as
+# tests/test_rf_handoff_adr156.py and tests/test_rp2040_identity.py.
+pytest.importorskip("pcbnew", reason="needs KiCad python bindings; hook refuses without them")
+
 ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.mark.parametrize('staged,working,allowed', [('good','good',True), ('bad','bad',False), ('bad','good',False)])
