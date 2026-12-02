@@ -193,6 +193,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Install KiCad python bindings
         timeout-minutes: 8
@@ -337,57 +339,57 @@ jobs:
             --require test_impossible_requires_both_faces_covered \
             --require test_refuses_rather_than_passing_without_pcbnew
 
-      # RF HANDOFF GATE (2026-11-30). The operator's constraint: no laid-out RF copper, all RF
-      # work handed off to purchased modules.
-      #
-      # This runs in pcb-pipeline and not in the `test` workflow because the gate imports
-      # pcbnew. In the `test` job it correctly REFUSED ("No module named 'pcbnew'") -- which is
-      # the right behaviour and also the reason it cannot live there. A gate placed in a job
-      # that cannot run it will either refuse forever or be silenced; both are worse than
-      # putting it where KiCad exists.
-      #
-      # Two steps: the real board must PASS, and the control must FAIL. A green run on its own
-      # proves nothing -- that is the lesson the repo already wrote down as AGENTS Rule 7.
-      - name: RF handoff gate (blocking)
+      # Changed artifacts are blocked; unchanged historical failures are NOT orderable.
+      # No alternate/empty carrier substitutes for the preserved legacy evidence.
+      - name: RF handoff regression controls (unconditional)
+        env:
+          TMPDIR: ${{ runner.temp }}
         run: |
-          set -uo pipefail
-          board=docs/analysis/base-station-adr149/base_station_routed_final.kicad_pcb
-          if [ ! -f "$board" ]; then
-            echo "rf-gate: $board not present -- nothing to audit, and that is not a pass"
-            exit 1
-          fi
-          echo "rf-gate: $board"
-          /usr/bin/python3 tracker/hardware/rf_handoff.py "$board"
-          RC=$?
-          if [ "$RC" -ne 0 ]; then
-            echo ""
-            echo "rf-gate: FAILED (rc=$RC). RF copper is laid out, or an RF connector cannot be mated."
-            exit 1
-          fi
-          echo "rf-gate: PASS"
+          /usr/bin/python3 -c "import pcbnew"
+          /usr/bin/python3 -m pytest tests/test_adr137_rf_enforcement.py -q --tb=short \
+            --junitxml="$RUNNER_TEMP/rf-handoff.xml"
+          /usr/bin/python3 -c 'import xml.etree.ElementTree as E; r=E.parse("${{ runner.temp }}/rf-handoff.xml"); t=r.findall(".//testcase"); assert len(t) >= 9 and not r.findall(".//skipped"), "RF controls missing/skipped"'
 
-      - name: RF handoff gate self-test (proves the gate CAN fail)
+      - name: RF handoff changed-board gate (blocking)
+        env:
+          RF_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          RF_DEFAULT: ${{ github.event.repository.default_branch }}
         run: |
-          # GitHub runs this with `bash -e {0}`. `set -uo pipefail` does NOT clear an
-          # inherited -e, so a control that exits 1 aborts the step BEFORE `RC=$?` runs and
-          # the failure is reported with no evidence. That is the exact defect this repo
-          # already hit once ("bash -e swallowed all output"): a check that reports nothing
-          # while failing. `set +e` around the command is the fix, not a workaround.
-          set -uo pipefail
-          board=docs/analysis/base-station-adr149/base_station_routed_final.kicad_pcb
-          set +e
-          RF_GATE_CONTROL=1 /usr/bin/python3 tracker/hardware/rf_handoff.py "$board" > "$RUNNER_TEMP/rf-control.log" 2>&1
-          RC=$?
-          set -e
-          echo "--- control output ---"
-          cat "$RUNNER_TEMP/rf-control.log"
-          echo "control rc=$RC (expected 1)"
-          if [ "$RC" -ne 1 ]; then
-            echo "rf-gate self-test: control exited $RC, expected 1"
-            echo "  -> the gate cannot fail, so its PASS means nothing"
-            exit 1
+          set -euo pipefail
+          # THE BASE MUST BE A COMMIT WE CAN DIFF, OR THE GATE AUDITS THE WRONG SET.
+          # A first push of a new branch reports `before` as all zeros. Treating that as
+          # "audit every tracked board" would run this ADR-137 policy over 250+ historical
+          # artifacts written under the OLD policy and fail on all of them -- a new branch
+          # would never go green, and the failure would say nothing about the change.
+          # Historical boards are explicitly NOT re-certified (ADR-137).
+          #
+          # Resolve, in order: the PR base (bounded to the merge-base so unrelated base
+          # commits cannot pull in boards this change never touched), then the default
+          # branch, then HEAD's parent. If none resolves, audit NOTHING and say so -- an
+          # empty change set is honest; a fabricated full-history audit is not.
+          base=""
+          if [[ -n "${RF_BASE:-}" && ! "$RF_BASE" =~ ^0+$ ]] \
+             && git cat-file -e "${RF_BASE}^{commit}" 2>/dev/null; then
+            base="$RF_BASE"
+          elif git rev-parse --verify -q "origin/${RF_DEFAULT:-master}^{commit}" >/dev/null; then
+            base="origin/${RF_DEFAULT:-master}"
+          elif git rev-parse --verify -q 'HEAD^^{commit}' >/dev/null; then
+            base="HEAD^"
           fi
-          echo "rf-gate self-test: control correctly failed with rc=1"
+          if [[ -z "$base" ]]; then
+            echo "RF policy: no base commit to diff (RF_BASE='${RF_BASE:-}'); no changed boards to check."
+            echo "RF policy: 0 boards checked. Unchanged history is NOT certified or orderable."
+            exit 0
+          fi
+          range="$(git merge-base "$base" HEAD)"
+          echo "RF policy: base=${base} merge-base=${range}"
+          git diff --name-only -z --diff-filter=ACMRT "$range" HEAD -- '*.kicad_pcb' > "$RUNNER_TEMP/rf-boards"
+          checked=0
+          while IFS= read -r -d '' board; do
+            /usr/bin/python3 tracker/hardware/rf_handoff.py "$board"
+            checked=$((checked + 1))
+          done < "$RUNNER_TEMP/rf-boards"
+          echo "RF policy: $checked changed board(s) checked; unchanged history is NOT certified or orderable."
 
       # This is the gate that would have caught the defect AGENTS Rule 7 exists for, and the
       # one that was found on 2026-11-30: v11 shipped with every radio's ANT pad unnetted, and

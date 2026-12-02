@@ -1,0 +1,7 @@
+# ADR-137 allowances -- parts whose violation is a recorded, non-orderable state.
+
+U_RADIO  RFM96W breakout, 18 pads and 0 netted: a footprint with no netlist entry and no LCSC
+         number, listed in bom-jlc.csv with an empty supplier column. Retired by ADR-149 (the
+         433 MHz front end is a purchased SPI module) and must not be fitted; the board is not
+         orderable while it is present. Allowed here so the gate reports ONE blocking reason
+         for this board instead of hiding it behind a second one.

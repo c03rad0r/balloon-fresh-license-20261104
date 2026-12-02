@@ -67,8 +67,8 @@ if not REPO:
     sys.exit(0)
 
 # which files in this commit matter?
-staged = subprocess.run(["git", "diff", "--cached", "--name-only"],
-                        capture_output=True, text=True).stdout.split()
+staged = subprocess.run(["git", "diff", "--cached", "--name-only", "-z"],
+                        capture_output=True, text=True, check=True).stdout.rstrip("\0").split("\0")
 TRIGGERS = (".kicad_pcb", ".kicad_sch", ".kicad_mod", "v10_pinmap.reg", "OPEN-ITEMS.md")
 touching = [f for f in staged if f.endswith(TRIGGERS) or any(t in f for t in TRIGGERS[3:])]
 
@@ -117,23 +117,21 @@ if THT_BOARDS:
     print("board-gates: THT solder-access gate passes")
 
 # ---------------------------------------------------------------------------------------------
-# RF HANDOFF GATE (2026-11-30). The operator's constraint: no laid-out RF copper, all RF work
-# handed off to purchased modules.
-#
-# WHY A GATE: measured on the routed base station, 2 RF-named nets carry 0 segments -- so the
-# board is RF-clean. But the same board has a radio module with all 18 pads UNWIRED. "No RF
-# lanes" is true and "the radio works" is not established, and a prose note cannot tell those
-# apart at commit time. The gate prints both.
-#
-# It also catches the defect that actually shipped this session: both SMA jacks hung 2.9 mm
-# off the outline because the packer anchored the footprint ORIGIN to the edge while the part
-# is a top-mount vertical jack whose BODY must sit on the board. The gate measures the body.
-#
-# pcbnew is required here (connector bodies and net tables are not reliably readable from the
-# S-expression alone for rotated/flipped parts), so a machine without KiCad python REFUSES
-# rather than passing -- same rule as every other gate in this file.
-RF_BOARDS = [f for f in staged if f.endswith(".kicad_pcb")]
-if RF_BOARDS:
+# RF HANDOFF (ADR-137): reject carrier coax, RF copper (including zones), and
+# completely unassigned radio footprints. Changed/new boards block on failure.
+# Historical artifacts are not certified by being outside this change set.
+# A missing KiCad interpreter REFUSES rather than producing a policy PASS.
+rf_changed = subprocess.run(
+    ["git", "diff", "--cached", "--name-only", "-z", "--diff-filter=ACMRT"],
+    capture_output=True, text=True, check=True).stdout.split("\0")
+RF_BOARDS = [f for f in rf_changed if f.endswith(".kicad_pcb")]
+RF_POLICY_FILES = {
+    "tracker/hardware/rf_handoff.py", "tracker/hardware/rf_port_gate.py",
+    "tracker/hardware/rf_port_baseline.json", "docs/analysis/rf_gate_controls.py",
+    "tests/test_adr137_rf_enforcement.py", "docs/adr/137-no-rf-on-hub-antenna-at-module.md",
+    ".github/workflows/ci-host-tests.yml", "scripts/git-hooks/pre-commit-board-gates.py",
+}
+if RF_BOARDS or RF_POLICY_FILES.intersection(staged):
     RF_GATE = os.path.join(REPO, "tracker", "hardware", "rf_handoff.py")
     if not os.path.exists(RF_GATE):
         print("board-gates: REFUSED -- tracker/hardware/rf_handoff.py is missing, so the RF")
@@ -155,13 +153,30 @@ if RF_BOARDS:
         print("board-gates: REFUSED -- no interpreter with pcbnew found, so the RF handoff")
         print("    gate cannot read a board's connector bodies or net table.")
         sys.exit(1)
+    # Policy-only edits must exercise the controls too; no missing/skipped suite is green.
+    import xml.etree.ElementTree as ET
+    with tempfile.TemporaryDirectory(prefix="rf-hook-", dir=os.environ.get("TMPDIR")) as td:
+        report = os.path.join(td, "controls.xml")
+        env = dict(os.environ, TMPDIR=td)
+        result = subprocess.run([rf_py, "-m", "pytest", "tests/test_adr137_rf_enforcement.py",
+                                 "-q", "--tb=short", "--junitxml=" + report], cwd=REPO, env=env)
+        if result.returncode or not os.path.isfile(report):
+            sys.exit(1)
+        tree = ET.parse(report)
+        if len(tree.findall(".//testcase")) < 9 or tree.findall(".//skipped"):
+            print("board-gates: REFUSED -- RF regression controls missing/skipped")
+            sys.exit(1)
     rf_fail = 0
     for board in RF_BOARDS:
-        if not os.path.exists(board):
-            print(f"board-gates: {board} is deleted in this commit -- RF gate skipped for it")
-            continue
-        print(f"board-gates: RF handoff -- {board}")
-        r = subprocess.run([rf_py, RF_GATE, board], capture_output=True, text=True)
+        print(f"board-gates: RF handoff (staged artifact) -- {board}")
+        # Validate the index, not an unstaged repair that will not enter the commit.
+        blob = subprocess.run(["git", "show", ":" + board], cwd=REPO,
+                              capture_output=True, check=True).stdout
+        with tempfile.TemporaryDirectory(prefix="rf-index-", dir=os.environ.get("TMPDIR")) as td:
+            snapshot = os.path.join(td, "staged.kicad_pcb")
+            with open(snapshot, "wb") as stream:
+                stream.write(blob)
+            r = subprocess.run([rf_py, RF_GATE, snapshot], capture_output=True, text=True)
         for line in (r.stdout or "").splitlines():
             if line.strip():
                 print("    " + line)
@@ -172,9 +187,9 @@ if RF_BOARDS:
     if rf_fail:
         print("board-gates: FAIL RF HANDOFF -- RF copper is laid out, or a connector cannot be mated.")
         print("    Keep every RF path inside a purchased module (E28/LR2021/RFM96W/u-blox).")
-        print("    Mount the connector BODY fully on the board, within 2 mm of an edge.")
+        print("    Standalone carrier coax is forbidden; completely unassigned radios also fail.")
         sys.exit(1)
-    print("board-gates: RF handoff gate passes")
+    print("board-gates: RF controls/changed artifacts checked; unchanged history is NOT certified or orderable")
 
 # RF PORT CONNECTIVITY (2026-11-30). rf_handoff.py above checks that NO RF copper is laid out
 # and that connectors can be mated. It does NOT check that a radio's antenna pin leads
