@@ -1,6 +1,8 @@
 //! Hardware-independent bridge codec. See README for provenance and legacy policy.
 //! No serial I/O, RF policy, or hardware initialization is performed here.
 
+pub mod flrc_airtime;
+
 pub const MAGIC: [u8; 2] = [0xa5, 0x5a];
 pub const MAX_PAYLOAD: usize = 2048;
 pub const BUFFER_SIZE: usize = 4096;
