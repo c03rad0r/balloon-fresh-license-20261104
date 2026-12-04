@@ -16,7 +16,7 @@ are rejected. Arbitrary-size Python integers avoid rounding and overflow here.
 From repository root:
 
 ```
-PYTHONPATH=experiments/paid-transit COVERAGE_FILE=experiments/paid-transit/.coverage python3 -m coverage run --branch --source=quotes,consent,ledger,durable_ledger -m unittest discover -s experiments/paid-transit
+PYTHONPATH=experiments/paid-transit COVERAGE_FILE=experiments/paid-transit/.coverage python3 -m coverage run --branch --source=quotes,consent,ledger,durable_ledger,metering,paid_bytes -m unittest discover -s experiments/paid-transit
 COVERAGE_FILE=experiments/paid-transit/.coverage python3 -m coverage report --fail-under=80
 ```
 

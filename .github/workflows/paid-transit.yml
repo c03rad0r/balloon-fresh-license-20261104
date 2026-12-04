@@ -27,5 +27,5 @@ jobs:
           PYTHONPATH: experiments/paid-transit
           COVERAGE_FILE: experiments/paid-transit/.coverage
         run: |
-          python -m coverage run --branch --source=quotes,consent,ledger,durable_ledger -m unittest discover -s experiments/paid-transit -v
+          python -m coverage run --branch --source=quotes,consent,ledger,durable_ledger,metering,paid_bytes -m unittest discover -s experiments/paid-transit -v
           python -m coverage report --fail-under=80
