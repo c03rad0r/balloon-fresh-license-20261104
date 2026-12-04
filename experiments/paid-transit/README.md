@@ -16,7 +16,7 @@ are rejected. Arbitrary-size Python integers avoid rounding and overflow here.
 From repository root:
 
 ```
-PYTHONPATH=experiments/paid-transit COVERAGE_FILE=experiments/paid-transit/.coverage python3 -m coverage run --branch --source=quotes,consent,ledger -m unittest discover -s experiments/paid-transit
+PYTHONPATH=experiments/paid-transit COVERAGE_FILE=experiments/paid-transit/.coverage python3 -m coverage run --branch --source=quotes,consent,ledger,durable_ledger -m unittest discover -s experiments/paid-transit
 COVERAGE_FILE=experiments/paid-transit/.coverage python3 -m coverage report --fail-under=80
 ```
 
@@ -28,9 +28,9 @@ balance and end-to-end arithmetic conservation. No stochastic loss model is used
 
 `.github/workflows/paid-transit.yml` runs these scoped tests on relevant pull
 requests targeting master and pushes to master. It uses Python 3.11 and pinned
-coverage 7.6.1, with an 80% minimum over all three production modules (`quotes`,
-`consent`, `ledger`), excluding tests. This validates arithmetic, local consent and
-sequential in-memory debit rules,
+coverage 7.6.1, with an 80% minimum over all four production modules (`quotes`,
+`consent`, `ledger`, `durable_ledger`), excluding tests. This validates arithmetic,
+local consent and offline debit rules,
 not settlement or radio integration. A missing workflow run is not passing evidence.
 
 ## Candidate expiry/repricing consent API
@@ -130,6 +130,45 @@ After implementation, full scoped discovery ran **20 tests, OK**; branch coverag
 was **100%** for `quotes`, `consent`, and `ledger` (96 statements, 32 branches).
 The workflow and reproduction command include all three modules with an 80% floor.
 These are local results, not a claim that remote CI or hardware tests passed.
+
+## SQLite-backed alternative
+
+`SQLiteLedger(path, balance, timeout=5.0)` in `durable_ledger.py` seeds a new local
+file once. Reopening an existing file ignores the initial balance, never topping
+it up. `debit` accepts the same Transaction/Acceptance/clock values as the old
+ledger. Receipts compare by value, not object identity. The old APIs are unchanged.
+Committed retries return historical receipts even after expiry or without renewed
+consent; changed terms under the same ID reject. New IDs still require live exact
+consent and sufficient credit. A budget remains a ceiling, not spend permission.
+
+DECISIONS (experimental, not a normative payment protocol):
+- SQLite `BEGIN IMMEDIATE` serializes writers before reading balances/IDs. Both
+  debit and receipt are committed in one transaction. Contention has a bounded
+  timeout and raises `sqlite3.OperationalError`; retry the same transaction ID.
+- Per-operation connections avoid shared connection/thread ownership. Decimal
+  TEXT preserves the existing arbitrary-size integer arithmetic without SQLite
+  INTEGER overflow. Canonical JSON binds every transaction and quote field.
+- `synchronous=FULL` requests SQLite synchronization. Fresh files use SQLite's
+  default rollback journal. Use a trusted local filesystem with correct locking
+  and fsync; externally changing journal settings or editing the DB is unsupported.
+- The optional trusted `checkpoint` callback receives `before_commit` after both
+  writes and `after_commit` before returning the receipt. It is a deterministic
+  test seam, not a payment callback; do not reenter the ledger or perform external
+  side effects there. An exception after commit requires an identical retry.
+
+Process tests use spawn, bounded pipe polling (10s), bounded joins (5s), and kill
+cleanup, with no sleeps. They kill after pending writes but before commit (neither
+write survives), and after commit before response (retry returns the historical
+receipt without a second debit). A paused writer also forces a second connection's
+bounded lock timeout and demonstrates safe retries after release.
+
+**Limits:** process termination is not physical power loss. These tests do not
+prove behavior under broken fsync, torn storage, filesystem corruption, NFS lock
+failure, disk exhaustion, or host power failure. Backups, migrations, hostile DB
+mutation, multi-ledger atomic transfers, refunds, receipt authentication, persistent
+acceptance, and distributed settlement are out of scope. Local DB access and clocks
+are trusted. Never delete or replace the DB to recover an ambiguous debit: retain
+its journal, reopen and retry the same ID. This is test credit, not Cashu or money.
 
 ## What this does not settle
 

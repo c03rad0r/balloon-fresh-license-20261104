@@ -1,5 +1,39 @@
 # Paid-transit arithmetic experiment report
 
+## Durable offline ledger milestone (2026-12-04)
+
+Draft PR: https://github.com/felixfelix-bot/balloon-fresh/pull/678
+Base: `91376acf` (merged #677). No old production module changed.
+
+Observed RED before implementation: five new contract tests failed with
+`AssertionError: unexpectedly None : SQLite ledger implementation is missing`.
+The process suite was also executed before implementation and failed for that
+same missing-feature assertion. Two later hook-exception regression tests were
+added against the working implementation; these are supplementary, not RED evidence.
+
+Current local reproduction: use the README commands including
+`--source=quotes,consent,ledger,durable_ledger`. Result: **30 tests OK**, **100%**
+branch-inclusive coverage (145 statements, 44 branches; zero missed/partial).
+`compileall` and `git diff --check` passed. Coverage excludes spawned-process
+execution; the parent-process tests independently cover all production lines.
+
+Three process tests use real files and spawn: kill before commit rolls back debit
+and receipt; kill after commit before response preserves a replayable historical
+receipt; a paused writer forces a bounded lock timeout followed by safe retry.
+All waits are bounded pipe/join operations, not sleeps. Read-only delegated review
+reported no concrete defects; this is not independently verified cross-family review.
+
+DECISIONS: BEGIN IMMEDIATE rather than read-then-write serializes balance and ID
+checks. Decimal TEXT rather than SQLite INTEGER preserves prior arbitrary-size
+amounts. Per-operation connections avoid shared connection state. SQLite FULL
+synchronization requests storage flushing, but **process kill is not power-loss
+proof**. See README for trusted-filesystem assumptions and unsupported failures.
+
+No payments, Cashu, authentication, RF, deployment, repository-wide regression,
+or physical power-loss testing occurred. This remains an experimental draft,
+not merge approval. Historical arithmetic-only evidence follows unchanged.
+
+
 ## Scope and authorization
 
 The operator authorized this small standalone implementation and draft publication.
