@@ -1,0 +1,31 @@
+name: Paid transit experiments
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'experiments/paid-transit/**'
+      - '.github/workflows/paid-transit.yml'
+  push:
+    branches: [master]
+    paths:
+      - 'experiments/paid-transit/**'
+      - '.github/workflows/paid-transit.yml'
+permissions:
+  contents: read
+jobs:
+  arithmetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install coverage==7.6.1
+      - name: Test arithmetic, consent and ledger and enforce coverage
+        env:
+          PYTHONPATH: experiments/paid-transit
+          COVERAGE_FILE: experiments/paid-transit/.coverage
+        run: |
+          python -m coverage run --branch --source=quotes,consent,ledger -m unittest discover -s experiments/paid-transit -v
+          python -m coverage report --fail-under=80
