@@ -1,0 +1,706 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index e713e9db8aa944224263510470fa7079719aa9fc..eefacbaa31ae010d0866f659a9648eda178600a2 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -396,6 +396,10 @@ dependencies = [
+  "uuid",
+ ]
+ 
++[[package]]
++name = "bridge-core"
++version = "0.1.0"
++
+ [[package]]
+ name = "bumpalo"
+ version = "3.20.3"
+@@ -1228,6 +1232,7 @@ dependencies = [
+ name = "fips-lr2021"
+ version = "0.1.0"
+ dependencies = [
++ "bridge-core",
+  "clap",
+  "crossbeam-channel",
+  "rand 0.10.2",
+diff --git a/Cargo.toml b/Cargo.toml
+index ada125bb46d8f5244f0c24064d8587a8ad520177..b45e1fd3b50f3aafe0e924d1fed2aa0a7f54d08f 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -39,8 +39,8 @@ path = "src/lib.rs"
+ # clippy` and `cargo test` cover the core crate too; without it they cover the
+ # root package only.
+ [workspace]
+-members = [".", "core", "crates/fips-lr2021"]
+-default-members = [".", "core", "crates/fips-lr2021"]
++members = [".", "core", "crates/fips-lr2021", "crates/bridge-core"]
++default-members = [".", "core", "crates/fips-lr2021", "crates/bridge-core"]
+ 
+ # fips-core's rekey simulations, explorer and model runs are CPU-bound and run
+ # more than twice as fast optimized. Only the core is optimized; overflow
+diff --git a/crates/bridge-core/Cargo.toml b/crates/bridge-core/Cargo.toml
+new file mode 100644
+index 0000000000000000000000000000000000000000..eada5f0c9e333b4c5ed6bc0bcdf93fa4feed0111
+--- /dev/null
++++ b/crates/bridge-core/Cargo.toml
+@@ -0,0 +1,10 @@
++[package]
++name = "bridge-core"
++version = "0.1.0"
++edition = "2021"
++license = "MIT"
++publish = false
++
++[lib]
++name = "bridge_core"
++path = "src/lib.rs"
+diff --git a/crates/bridge-core/src/lib.rs b/crates/bridge-core/src/lib.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..7926369495459c8ec02376667c574e0871a976da
+--- /dev/null
++++ b/crates/bridge-core/src/lib.rs
+@@ -0,0 +1,145 @@
++//! Hardware-independent bridge codec. See README for provenance and legacy policy.
++//! No serial I/O, RF policy, or hardware initialization is performed here.
++
++pub const MAGIC: [u8; 2] = [0xa5, 0x5a];
++pub const MAX_PAYLOAD: usize = 2048;
++pub const BUFFER_SIZE: usize = 4096;
++
++#[derive(Debug, PartialEq, Eq)]
++pub struct BridgeFrame {
++    pub kind: u8,
++    pub payload: Vec<u8>,
++}
++
++// CRC-16/CCITT-FALSE, as in the pinned FIPS crc.rs and legacy C++ header.
++fn crc16(data: &[u8]) -> u16 {
++    let mut crc = 0xffffu16;
++    for &byte in data {
++        crc ^= (byte as u16) << 8;
++        for _ in 0..8 {
++            crc = if crc & 0x8000 != 0 {
++                (crc << 1) ^ 0x1021
++            } else {
++                crc << 1
++            };
++        }
++    }
++    crc
++}
++
++/// Encode a raw kind (including unknown kinds). Reject payloads above 2048.
++/// Adapted from the existing FIPS Rust bridge encoder; not a new wire format.
++pub fn encode(kind: u8, payload: &[u8]) -> Option<Vec<u8>> {
++    if payload.len() > MAX_PAYLOAD {
++        return None;
++    }
++    let mut out = Vec::with_capacity(7 + payload.len());
++    out.extend_from_slice(&MAGIC);
++    out.push(kind);
++    out.extend_from_slice(&(payload.len() as u16).to_le_bytes());
++    out.extend_from_slice(payload);
++    let crc = crc16(&out[2..]);
++    out.extend_from_slice(&crc.to_le_bytes());
++    Some(out)
++}
++
++/// C++-compatible bounded incremental decoder. Drain `next_frame` after each push.
++#[derive(Debug, Default)]
++pub struct BridgeDecoder {
++    buf: Vec<u8>,
++}
++impl BridgeDecoder {
++    /// Append without decoding. On overflow discard BOTH buffered and incoming bytes.
++    /// Returns false on overflow; the next push starts a fresh stream.
++    pub fn push(&mut self, data: &[u8]) -> bool {
++        if data.len() > BUFFER_SIZE - self.buf.len() {
++            self.buf.clear();
++            return false;
++        }
++        self.buf.extend_from_slice(data);
++        true
++    }
++
++    /// Return one frame, skipping noise, impossible lengths and bad CRCs.
++    /// A plausible but incomplete frame waits for more bytes (no timeout here).
++    pub fn next_frame(&mut self) -> Option<BridgeFrame> {
++        while self.buf.len() >= 5 {
++            if self.buf[..2] != MAGIC {
++                let next = self
++                    .buf
++                    .windows(2)
++                    .position(|w| w == MAGIC)
++                    .unwrap_or(self.buf.len() - 1);
++                self.buf.drain(..next.max(1));
++                continue;
++            }
++            let len = u16::from_le_bytes([self.buf[3], self.buf[4]]) as usize;
++            if len > MAX_PAYLOAD {
++                self.buf.drain(..1);
++                continue;
++            }
++            let total = 7 + len;
++            if self.buf.len() < total {
++                return None;
++            }
++            let expected = u16::from_le_bytes([self.buf[total - 2], self.buf[total - 1]]);
++            if expected != crc16(&self.buf[2..total - 2]) {
++                self.buf.drain(..1);
++                continue;
++            }
++            let frame = BridgeFrame {
++                kind: self.buf[2],
++                payload: self.buf[5..total - 2].to_vec(),
++            };
++            self.buf.drain(..total);
++            return Some(frame);
++        }
++        None
++    }
++}
++
++/// Raw CFG15 fields: decoding is structural, NOT regulatory/radio validation.
++#[derive(Debug, PartialEq, Eq)]
++pub struct CfgPayload {
++    pub band: u8,
++    pub frequency_hz: u32,
++    pub bitrate_kbps: u16,
++    pub tx_power_dbm: i8,
++    pub sync_word: [u8; 4],
++    pub radio_payload: u16,
++    pub relay: bool,
++    pub sub_ghz: bool,
++}
++impl CfgPayload {
++    /// Accept exactly 15 bytes, ignore reserved flag bits as the legacy bridge does.
++    pub fn decode(p: &[u8]) -> Option<Self> {
++        let p: &[u8; 15] = p.try_into().ok()?;
++        Some(Self {
++            band: p[0],
++            frequency_hz: u32::from_le_bytes(p[1..5].try_into().unwrap()),
++            bitrate_kbps: u16::from_le_bytes([p[5], p[6]]),
++            tx_power_dbm: p[7] as i8,
++            sync_word: p[8..12].try_into().unwrap(),
++            radio_payload: u16::from_le_bytes([p[12], p[13]]),
++            relay: p[14] & 1 != 0,
++            sub_ghz: p[14] & 2 != 0,
++        })
++    }
++}
++
++/// Optional kind 11 payload, sent before CFG; local_id & 1 selects TX slot.
++#[derive(Debug, PartialEq, Eq)]
++pub struct CfgExtPayload {
++    pub local_id: u32,
++    pub epoch_ms: u64,
++}
++impl CfgExtPayload {
++    /// Decode exactly 12 bytes; epoch_ms is host Unix milliseconds, not a duration.
++    pub fn decode(p: &[u8]) -> Option<Self> {
++        let p: &[u8; 12] = p.try_into().ok()?;
++        Some(Self {
++            local_id: u32::from_le_bytes(p[..4].try_into().unwrap()),
++            epoch_ms: u64::from_le_bytes(p[4..].try_into().unwrap()),
++        })
++    }
++}
+diff --git a/crates/fips-lr2021/Cargo.toml b/crates/fips-lr2021/Cargo.toml
+index d41cd2f1e6ce4e9916d93444fe1c278bd3fe7415..ab1202b3aad2eeca4e7922573ef8bb0b62a63868 100644
+--- a/crates/fips-lr2021/Cargo.toml
++++ b/crates/fips-lr2021/Cargo.toml
+@@ -11,6 +11,10 @@ thiserror = "2"
+ crossbeam-channel = "0.5"
+ clap = { version = "4", features = ["derive"] }
+ serialport = { version = "4", default-features = false }
++# Vendored byte-identical copy of balloon-fresh libraries/bridge-core.
++# balloon-fresh scripts/check-bridge-core-parity.sh verifies identity;
++# 0002-bridge-core-consumer.patch carries it as provenance.
++bridge-core = { path = "../bridge-core" }
+ 
+ [dev-dependencies]
+ rand = "0.10"
+diff --git a/crates/fips-lr2021/src/bridge.rs b/crates/fips-lr2021/src/bridge.rs
+index fc6aae1f6b7778ed45b778743ece1ad16ad01118..ff60ac4146fa72d96d723a3f3d4ab095f77525a9 100644
+--- a/crates/fips-lr2021/src/bridge.rs
++++ b/crates/fips-lr2021/src/bridge.rs
+@@ -3,6 +3,14 @@
+ //! ```text
+ //! [A5 5A][type:1][len:2 LE][payload][CRC16:2 LE]
+ //! ```
++//!
++//! Since the bridge-core consumer milestone the frame layer (magic/kind/
++//! length/CRC encode, bounded incremental decode) is delegated to the shared
++//! `bridge_core` crate, which is byte-identical to `libraries/bridge-core`
++//! in balloon-fresh (see `scripts/check-bridge-core-parity.sh` and the
++//! `0002-bridge-core-consumer.patch` provenance). This module keeps only the
++//! application layer: the typed `BridgeKind`, the serial wrapper and the
++//! payload structs. Wire format is unchanged.
+ 
+ use std::io::{self, Read, Write};
+ use std::time::Duration;
+@@ -10,7 +18,6 @@ use std::time::Duration;
+ use thiserror::Error;
+ 
+ use crate::config::{Band, RadioProfile};
+-use crate::crc::crc16;
+ 
+ pub const MAGIC: [u8; 2] = [0xA5, 0x5A];
+ pub const MAX_PAYLOAD: usize = 2048;
+@@ -56,22 +63,24 @@ pub struct BridgeFrame {
+     pub payload: Vec<u8>,
+ }
+ 
++/// Encode a typed frame. Oversized payloads (>2048) are rejected by the
++/// shared frame encoder — previously they were emitted anyway (with the
++/// length field truncated to u16), silently corrupting the wire.
+ pub fn encode(kind: BridgeKind, payload: &[u8]) -> Vec<u8> {
+-    let mut out = Vec::with_capacity(6 + payload.len() + 2);
+-    out.extend_from_slice(&MAGIC);
+-    out.push(kind as u8);
+-    out.extend_from_slice(&(payload.len() as u16).to_le_bytes());
+-    out.extend_from_slice(payload);
+-    let crc = crc16(&out[2..]);
+-    out.extend_from_slice(&crc.to_le_bytes());
+-    out
++    bridge_core::encode(kind as u8, payload).unwrap_or_default()
+ }
+ 
+-/// Incremental decoder. It is deliberately tolerant of leading garbage, which
+-/// matters after a USB reconnect or a bridge reset.
++/// Typed incremental decoder over the shared bounded `bridge_core` decoder.
++///
++/// `push` returns only frames whose kind maps to a known `BridgeKind`; raw
++/// unknown kinds are filtered at this application boundary (the wire layer
++/// preserves them; see `bridge_core::BridgeDecoder::next_frame`), preserving
++/// the fork's legacy typed semantics. A push that would exceed the 4096-byte
++/// logical buffer is rejected wholesale (both buffered and incoming bytes
++/// dropped) and returns empty — same contract as the C++ firmware decoder.
+ #[derive(Debug, Default)]
+ pub struct BridgeDecoder {
+-    buf: Vec<u8>,
++    inner: bridge_core::BridgeDecoder,
+ }
+ 
+ impl BridgeDecoder {
+@@ -79,44 +88,21 @@ impl BridgeDecoder {
+         Self::default()
+     }
+ 
++    /// Push bytes and return every complete typed frame. Drains the shared
++    /// decoder fully on each push, so a slow application cannot lose frames
++    /// to the bounded buffer while it waits.
+     pub fn push(&mut self, data: &[u8]) -> Vec<BridgeFrame> {
+-        self.buf.extend_from_slice(data);
+         let mut out = Vec::new();
+-        loop {
+-            if self.buf.len() < 5 {
+-                break;
+-            }
+-            if self.buf[0..2] != MAGIC {
+-                let next = self
+-                    .buf
+-                    .windows(2)
+-                    .position(|w| w == MAGIC)
+-                    .unwrap_or(self.buf.len());
+-                self.buf.drain(..next.max(1));
+-                continue;
+-            }
+-            let len = u16::from_le_bytes([self.buf[3], self.buf[4]]) as usize;
+-            if len > MAX_PAYLOAD {
+-                self.buf.drain(..1);
+-                continue;
+-            }
+-            let total = 7 + len;
+-            if self.buf.len() < total {
+-                break;
+-            }
+-            let expected = u16::from_le_bytes([self.buf[total - 2], self.buf[total - 1]]);
+-            let actual = crc16(&self.buf[2..total - 2]);
+-            if expected != actual {
+-                self.buf.drain(..1);
+-                continue;
+-            }
+-            if let Some(kind) = BridgeKind::from_u8(self.buf[2]) {
++        if !self.inner.push(data) {
++            return out;
++        }
++        while let Some(frame) = self.inner.next_frame() {
++            if let Some(kind) = BridgeKind::from_u8(frame.kind) {
+                 out.push(BridgeFrame {
+                     kind,
+-                    payload: self.buf[5..total - 2].to_vec(),
++                    payload: frame.payload,
+                 });
+             }
+-            self.buf.drain(..total);
+         }
+         out
+     }
+diff --git a/crates/fips-lr2021/tests/bridge_consumer_adapter.rs b/crates/fips-lr2021/tests/bridge_consumer_adapter.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..aaa3769e5c79f53bffbfe8d9c500bf3f21c877cb
+--- /dev/null
++++ b/crates/fips-lr2021/tests/bridge_consumer_adapter.rs
+@@ -0,0 +1,363 @@
++//! Bridge consumer adapter tests — RED baseline.
++//!
++//! Written BEFORE the bridge-core integration, against the unmodified fork
++//! tip (8155e5ff). The failing tests pin the behavioral deltas the
++//! integration must close; the passing ones are regression guards for
++//! semantics that must not change. Everything here goes through the same
++//! public `fips_lr2021::bridge` surface the bins and the device layer use —
++//! no private reimplementation.
++//!
++//! Expected RED (fail on the legacy frame layer):
++//!   - oversized_payload_is_rejected_not_emitted
++//!   - split_magic_after_garbage_resyncs
++//! Expected GREEN (legacy already conforms):
++//!   - unknown_kind_filtered_but_decoder_survives
++//!   - chunked_and_coalesced_streams_deliver_every_frame
++//!   - drained_streams_exceeding_the_buffer_are_not_lost
++//!   - oversized_wire_frame_is_skipped_not_fatal
++
++use bridge_core::{BridgeDecoder as CoreDecoder, CfgExtPayload, CfgPayload};
++use fips_lr2021::bridge::{BridgeDecoder, BridgeKind, encode};
++use fips_lr2021::crc::crc16;
++
++/// Hand-build a frame with a raw kind byte. The legacy public encoder only
++/// accepts `BridgeKind`, so unknown-kind wire frames must be constructed
++/// directly — this is also how the C++ host test builds inputs.
++fn raw_frame(kind: u8, payload: &[u8]) -> Vec<u8> {
++    let mut out = vec![0xA5, 0x5A, kind];
++    out.extend_from_slice(&(payload.len() as u16).to_le_bytes());
++    out.extend_from_slice(payload);
++    let crc = crc16(&out[2..]);
++    out.extend_from_slice(&crc.to_le_bytes());
++    out
++}
++
++#[test]
++fn oversized_payload_is_rejected_not_emitted() {
++    // The C++ firmware encoder rejects payloads above 2048 (returns 0).
++    // The legacy host encoder emitted the frame anyway, so the firmware
++    // silently dropped it — data loss with no error to the caller. At
++    // 65537 bytes it is worse: the length field truncates to u16 and a
++    // corrupt frame reaches the wire.
++    assert!(
++        encode(BridgeKind::Tx, &vec![0u8; 2049]).is_empty(),
++        "payload above 2048 must not be emitted"
++    );
++    assert!(
++        encode(BridgeKind::Tx, &vec![7u8; 65537]).is_empty(),
++        "length must not truncate to u16"
++    );
++    // The boundary itself still encodes.
++    assert!(
++        !encode(BridgeKind::Tx, &vec![0u8; 2048]).is_empty(),
++        "max payload (2048) must still encode"
++    );
++}
++
++#[test]
++fn split_magic_after_garbage_resyncs() {
++    // USB reconnect / bridge reset: garbage ending in 0xA5, then 0x5A plus
++    // the rest of the frame arriving in the next read. The legacy garbage
++    // scan dropped the trailing 0xA5 and lost the frame; the C++ scan
++    // retains it (bridge-core README "Separate legacy discrepancies").
++    let good = encode(BridgeKind::Ping, &[]);
++    let mut dec = BridgeDecoder::new();
++    assert!(dec.push(&[0x00, 0x11, 0x22, 0xA5]).is_empty());
++    let frames = dec.push(&good[1..]);
++    assert_eq!(frames.len(), 1, "split magic must resynchronize");
++    assert_eq!(frames[0].kind, BridgeKind::Ping);
++}
++
++#[test]
++fn unknown_kind_filtered_but_decoder_survives() {
++    // Unknown kinds are filtered at this application boundary (typed
++    // BridgeKind), preserving legacy fork behavior — but they must not wedge
++    // the decoder: a following good frame is still delivered.
++    let unknown = raw_frame(42, b"x");
++    let good = encode(BridgeKind::Pong, &[]);
++    let mut stream = unknown;
++    stream.extend_from_slice(&good);
++    let mut dec = BridgeDecoder::new();
++    let frames = dec.push(&stream);
++    assert_eq!(frames.len(), 1, "unknown kind filtered, good frame kept");
++    assert_eq!(frames[0].kind, BridgeKind::Pong);
++}
++
++#[test]
++fn chunked_and_coalesced_streams_deliver_every_frame() {
++    // Every split point of a two-frame stream, then bytewise delivery.
++    let a = encode(BridgeKind::Tx, b"hello");
++    let b = encode(BridgeKind::Stat, &[0u8; 24]);
++    let stream = [a, b].concat();
++    for split in 0..=stream.len() {
++        let mut dec = BridgeDecoder::new();
++        let mut delivered = Vec::new();
++        delivered.extend(dec.push(&stream[..split]));
++        delivered.extend(dec.push(&stream[split..]));
++        assert_eq!(delivered.len(), 2, "split={split}");
++        assert_eq!(delivered[0].kind, BridgeKind::Tx);
++        assert_eq!(delivered[1].kind, BridgeKind::Stat);
++    }
++    let mut dec = BridgeDecoder::new();
++    let mut delivered = Vec::new();
++    for byte in &stream {
++        delivered.extend(dec.push(std::slice::from_ref(byte)));
++    }
++    assert_eq!(delivered.len(), 2, "bytewise stream");
++}
++
++#[test]
++fn drained_streams_exceeding_the_buffer_are_not_lost() {
++    // 12 frames of ~500-byte payloads (~6060 wire bytes) read in 512-byte
++    // chunks, draining frames between reads — exactly what
++    // SerialBridge::read_frames does. All frames must be delivered even
++    // though the total stream far exceeds the 4096-byte logical buffer.
++    let count = 12;
++    let mut stream = Vec::new();
++    for i in 0..count {
++        stream.extend_from_slice(&encode(BridgeKind::Tx, &vec![i as u8; 500]));
++    }
++    let mut dec = BridgeDecoder::new();
++    let mut delivered = 0;
++    for chunk in stream.chunks(512) {
++        delivered += dec.push(chunk).len();
++    }
++    assert_eq!(delivered, count);
++}
++
++#[test]
++fn oversized_wire_frame_is_skipped_not_fatal() {
++    // A peer (or corruption) can hand us a length field above 2048. The
++    // decoder must skip it and still deliver a following good frame.
++    let big = raw_frame(6, &vec![0u8; 2049]);
++    let good = encode(BridgeKind::Ping, &[]);
++    let mut stream = big;
++    stream.extend_from_slice(&good);
++    let mut dec = BridgeDecoder::new();
++    let frames = dec.push(&stream);
++    assert_eq!(frames.len(), 1);
++    assert_eq!(frames[0].kind, BridgeKind::Ping);
++}
++
++// ===========================================================================
++// Behavioral tests closing the §7 coverage gap (72.53% -> target >= 80%).
++// Each test targets a runtime contract of the vendored bridge-core frame
++// layer as consumed by this host crate — asserted through real expected
++// results and recovery behavior, not coverage calls. Boundary cases: the
++// exact-reject and exact-accept edges of every size check.
++
++#[test]
++fn typed_decoder_overflow_rejects_wholesale_and_recovers() {
++    // bridge.rs `push` contract (uncovered line 97): a chunk that does not
++    // fit the 4096-byte logical buffer is rejected wholesale — buffered AND
++    // incoming bytes are dropped, an empty frame list is returned, and the
++    // next push starts a fresh stream that decodes normally.
++    let good = encode(BridgeKind::Pong, &[]);
++    let mut dec = BridgeDecoder::new();
++
++    // Exact fit accepted: a plausible frame pending in the buffer plus a
++    // chunk bringing the total to exactly 4096 must NOT reject.
++    let pending = 5;
++    assert!(dec.push(&vec![0; 4096 - pending]).is_empty());
++    assert!(
++        dec.push(&vec![0; pending]).is_empty(),
++        "exact 4096 must accept"
++    );
++
++    // One byte over: rejected wholesale, no partial decode.
++    let mut dec = BridgeDecoder::new();
++    assert!(dec.push(&vec![0; 4096]).is_empty());
++    let frames = dec.push(&vec![0; 1]);
++    assert!(frames.is_empty(), "overflow must reject wholesale");
++
++    // Recovery: the stream restarts — a good frame in the NEXT push decodes,
++    // proving both the dropped buffered bytes and the rejected incoming
++    // chunk are gone.
++    let frames = dec.push(&good);
++    assert_eq!(frames.len(), 1, "fresh stream must decode after overflow");
++    assert_eq!(frames[0].kind, BridgeKind::Pong);
++
++    // Overflow with data already pending: buffered frame bytes AND the
++    // oversized incoming chunk are dropped together. Only a PARTIAL frame
++    // is used for pending bytes — the typed push drains every complete
++    // frame immediately, so a full frame would never stay pending.
++    let mut dec = BridgeDecoder::new();
++    assert!(dec.push(&good[..5]).is_empty());
++    assert!(
++        dec.push(&vec![0; 4096]).is_empty(),
++        "5 pending + 4096 overflows"
++    );
++    // The buffer was cleared by the overflow, so a 4097-byte chunk alone
++    // now overflows empty-buffer space too — still a wholesale reject.
++    assert!(dec.push(&vec![0; 4097]).is_empty(), "4097 alone overflows");
++    let frames = dec.push(&good);
++    assert_eq!(frames.len(), 1, "stream restarts after wholesale drop");
++}
++
++#[test]
++fn core_decoder_overflow_drops_buffer_and_incoming() {
++    // bridge-core `push` buffer-full branch (uncovered lines 56-57): on
++    // overflow BOTH buffered and incoming bytes are discarded, push
++    // returns false, and the next push starts a fresh stream.
++    let good = encode(BridgeKind::Pong, &[]);
++    let mut dec = CoreDecoder::default();
++
++    // Boundary: exactly 4096 accepted (true), 4097 rejected (false).
++    assert!(dec.push(&vec![0; 4096]));
++    assert!(!dec.push(&vec![0; 1]));
++
++    // Buffered bytes were cleared: next push accepts a full 4096 again.
++    assert!(dec.push(&vec![0; 4096]), "buffer cleared after overflow");
++
++    // Fresh decoder: pending bytes + oversized chunk -> both dropped.
++    let mut dec = CoreDecoder::default();
++    assert!(dec.push(&good));
++    assert!(!dec.push(&vec![0; 4096])); // 12 buffered + 4096 incoming
++    // The pending frame was dropped with the buffer...
++    assert!(
++        dec.next_frame().is_none(),
++        "pending frame dropped on overflow"
++    );
++    // ...and the incoming chunk was dropped too: 4095 more bytes still fit.
++    assert!(dec.push(&vec![0; 4095]));
++    // A good frame pushed after the overflow decodes normally.
++    let mut dec = CoreDecoder::default();
++    assert!(dec.push(&good));
++    assert!(dec.next_frame().is_some());
++    assert!(!dec.push(&vec![0; 4097]));
++    assert!(dec.push(&good));
++    assert!(
++        dec.next_frame().is_some(),
++        "fresh stream decodes after overflow"
++    );
++}
++
++#[test]
++fn core_decoder_resyncs_after_crc_mismatch_by_draining_one_byte() {
++    // bridge-core `next_frame` CRC-mismatch branch (uncovered lines 87-88):
++    // a corrupt frame is NOT dropped wholesale — the decoder drains ONE
++    // byte and rescans, so a frame whose MAGIC begins one byte into the
++    // corrupted frame still decodes. Wholesale dropping would lose it.
++    let good = encode(BridgeKind::Pong, &[]);
++
++    // Corrupt the CRC of a valid-shaped frame; the next byte is a new frame.
++    let mut corrupt = encode(BridgeKind::Tx, &[0; 8]);
++    *corrupt.last_mut().unwrap() ^= 1;
++    let mut stream = corrupt.clone();
++    stream.extend_from_slice(&good);
++    let mut dec = CoreDecoder::default();
++    assert!(dec.push(&stream));
++    let frame = dec.next_frame().expect("good frame after corrupt frame");
++    assert_eq!(frame.kind, BridgeKind::Pong as u8);
++    assert!(frame.payload.is_empty());
++    assert!(dec.next_frame().is_none(), "fully drained");
++
++    // The corrupt frame is skipped by byte-drain resync, never delivered.
++    let mut dec = CoreDecoder::default();
++    assert!(dec.push(&corrupt));
++    assert!(dec.next_frame().is_none(), "corrupt frame never delivered");
++
++    // Resync finds a frame embedded INSIDE a corrupt frame: the host frame's
++    // payload IS a valid frame (so the host CRC covers the embedded magic),
++    // and only the host CRC is broken. Byte-drain resync must step PAST the
++    // host header and recover the embedded frame intact — a wholesale drop
++    // of the corrupt frame would destroy it.
++    let embedded = encode(BridgeKind::Pong, &[]);
++    let mut host = raw_frame(5, &embedded);
++    host[12] ^= 1; // break the host frame's own CRC
++    let mut dec = CoreDecoder::default();
++    assert!(dec.push(&host));
++    let frame = dec
++        .next_frame()
++        .expect("embedded frame found by byte-drain resync");
++    assert_eq!(frame.kind, BridgeKind::Pong as u8);
++    assert!(frame.payload.is_empty());
++    assert!(dec.next_frame().is_none(), "residue after resync");
++}
++
++#[test]
++fn core_cfg_decodes_exact_15_byte_layout_and_flags() {
++    // bridge-core `CfgPayload::decode` (uncovered lines 115-127): accepts
++    // exactly 15 bytes, ignores reserved flag bits, decodes every field
++    // LE, and rejects truncated/oversized/malformed inputs.
++    let p = [
++        0x02, // band
++        0x78, 0x56, 0x34, 0x12, // frequency_hz LE = 0x12345678
++        0xcd, 0xab, // bitrate_kbps LE = 0xabcd
++        0x80, // tx_power_dbm = -128 (i8 boundary)
++        0x12, 0xad, 0x10, 0x1b, // sync_word
++        0xff, 0xff, // radio_payload LE = 65535 (u16 boundary)
++        0x00, // flags: relay=0, sub_ghz=0
++    ];
++    let c = CfgPayload::decode(&p).expect("valid 15-byte CFG");
++    assert_eq!(c.band, 0x02);
++    assert_eq!(c.frequency_hz, 0x12345678);
++    assert_eq!(c.bitrate_kbps, 0xabcd);
++    assert_eq!(c.tx_power_dbm, -128);
++    assert_eq!(c.sync_word, [0x12, 0xad, 0x10, 0x1b]);
++    assert_eq!(c.radio_payload, 65535);
++    assert!(!c.relay && !c.sub_ghz);
++
++    // Flags: bit0 = relay, bit1 = sub_ghz, upper bits ignored.
++    let mut q = p;
++    q[14] = 0x03;
++    let c = CfgPayload::decode(&q).expect("flags bits 0-1");
++    assert!(c.relay && c.sub_ghz);
++    q[14] = 0xfc; // reserved bits set, bits 0-1 clear
++    let c = CfgPayload::decode(&q).expect("reserved bits ignored");
++    assert!(!c.relay && !c.sub_ghz);
++
++    // Boundary rejections: truncated (14) and oversized (16) are None, but
++    // the valid 15-byte boundary still decodes.
++    for len in [0usize, 1, 14, 16, 256] {
++        assert!(CfgPayload::decode(&vec![0; len]).is_none(), "len={len}");
++    }
++    assert!(CfgPayload::decode(&[0; 15]).is_some(), "exactly 15 decodes");
++
++    // A CFG-shaped frame roundtrips through the core decoder untouched.
++    let mut dec = CoreDecoder::default();
++    assert!(dec.push(&raw_frame(3, &p)));
++    let f = dec.next_frame().expect("CFG frame decoded");
++    assert_eq!(f.kind, 3);
++    assert_eq!(f.payload, p);
++    assert!(CfgPayload::decode(&f.payload).is_some());
++}
++
++#[test]
++fn core_cfg_ext_decodes_exact_12_byte_layout() {
++    // bridge-core `CfgExtPayload::decode` (uncovered lines 138-144):
++    // accepts exactly 12 bytes, decodes local_id and epoch_ms LE with no
++    // range filtering (structural decoding only), rejects wrong lengths.
++    let p = [
++        0x78, 0x56, 0x34, 0x12, // local_id LE = 0x12345678
++        0xef, 0xcd, 0xab, 0x89, 0xfe, 0xca, 0xba, 0xbe, // epoch_ms LE
++    ];
++    let c = CfgExtPayload::decode(&p).expect("valid 12-byte CfgExt");
++    assert_eq!(c.local_id, 0x12345678);
++    assert_eq!(c.epoch_ms, 0xbebacafe89abcdef);
++
++    // Full-width and zero boundaries are accepted — no range filtering.
++    let c = CfgExtPayload::decode(&[0xff; 12]).expect("all-ones accepted");
++    assert_eq!(c.local_id, u32::MAX);
++    assert_eq!(c.epoch_ms, u64::MAX);
++    let c = CfgExtPayload::decode(&[0; 12]).expect("all-zero accepted");
++    assert_eq!(c.local_id, 0);
++    assert_eq!(c.epoch_ms, 0);
++
++    // Boundary rejections: 11 and 13 bytes are None; exactly 12 decodes.
++    for len in [0usize, 11, 13, 256] {
++        assert!(CfgExtPayload::decode(&vec![0; len]).is_none(), "len={len}");
++    }
++    assert!(
++        CfgExtPayload::decode(&[0; 12]).is_some(),
++        "exactly 12 decodes"
++    );
++
++    // A CfgExt frame (kind 11) roundtrips through the core decoder.
++    let mut dec = CoreDecoder::default();
++    assert!(dec.push(&raw_frame(11, &p)));
++    let f = dec.next_frame().expect("CfgExt frame decoded");
++    assert_eq!(f.kind, 11);
++    assert_eq!(f.payload, p);
++    assert!(CfgExtPayload::decode(&f.payload).is_some());
++}

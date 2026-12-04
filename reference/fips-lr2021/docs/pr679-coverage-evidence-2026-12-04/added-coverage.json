@@ -1,0 +1,127 @@
+{
+ "gate_pass": false,
+ "llvm_bin": "/home/c08r4d0r/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin",
+ "manifest_only_files": [
+  "Cargo.lock",
+  "Cargo.toml",
+  "crates/bridge-core/Cargo.toml",
+  "crates/fips-lr2021/Cargo.toml"
+ ],
+ "objects": [
+  "bridge_consumer_adapter-fb8639360720001e",
+  "bridge_core-7c0ab68e2adcf8fb",
+  "fips_lr2021-71002bc8ff746fd6",
+  "fips_lr2021ctl-93305c7194ce7890",
+  "fips_lr2021ctl-d51a33753c518f31",
+  "fips_lr2021d-34509eb8dd4da078",
+  "fips_lr2021d-efc3dc3753789473"
+ ],
+ "patch": "/home/c08r4d0r/worktrees/bridge-host-consumer/reference/fips-lr2021/fips/patches/0002-bridge-core-consumer.patch",
+ "per_object_lf_lh": {
+  "bridge_consumer_adapter-fb8639360720001e.lcov": {
+   "lf": 1028,
+   "lh": 176
+  },
+  "bridge_core-7c0ab68e2adcf8fb.lcov": {
+   "lf": 85,
+   "lh": 0
+  },
+  "fips_lr2021-71002bc8ff746fd6.lcov": {
+   "lf": 1398,
+   "lh": 956
+  },
+  "fips_lr2021ctl-93305c7194ce7890.lcov": {
+   "lf": 363,
+   "lh": 0
+  },
+  "fips_lr2021ctl-d51a33753c518f31.lcov": {
+   "lf": 1462,
+   "lh": 88
+  },
+  "fips_lr2021d-34509eb8dd4da078.lcov": {
+   "lf": 1285,
+   "lh": 88
+  },
+  "fips_lr2021d-efc3dc3753789473.lcov": {
+   "lf": 186,
+   "lh": 0
+  }
+ },
+ "profdata": "/home/c08r4d0r/worktrees/pr679-fresh-e2e/cov-run2-target/llvm-cov-target/fips.profdata",
+ "scopes": {
+  "runtime": {
+   "_aggregate": {
+    "covered": 66,
+    "executable_changed": 91,
+    "pct": 72.52747252747253
+   },
+   "crates/bridge-core/src/lib.rs": {
+    "change_kind": "vendored-added",
+    "changed_lines": 145,
+    "covered": 60,
+    "executable_changed": 84,
+    "lcov_source": "/home/c08r4d0r/worktrees/pr679-fresh-e2e/reference/fips-lr2021/build/fips/crates/bridge-core/src/lib.rs",
+    "pct": 71.42857142857143,
+    "uncovered_lines": [
+     56,
+     57,
+     87,
+     88,
+     115,
+     116,
+     117,
+     118,
+     119,
+     120,
+     121,
+     122,
+     123,
+     124,
+     125,
+     126,
+     127,
+     138,
+     139,
+     140,
+     141,
+     142,
+     143,
+     144
+    ],
+    "whole_file_covered": 60,
+    "whole_file_da": 84
+   },
+   "crates/fips-lr2021/src/bridge.rs": {
+    "change_kind": "modified",
+    "changed_lines": 30,
+    "covered": 6,
+    "executable_changed": 7,
+    "lcov_source": "/home/c08r4d0r/worktrees/pr679-fresh-e2e/reference/fips-lr2021/build/fips/crates/fips-lr2021/src/bridge.rs",
+    "pct": 85.71428571428571,
+    "uncovered_lines": [
+     97
+    ],
+    "whole_file_covered": 148,
+    "whole_file_da": 269
+   }
+  },
+  "tests": {
+   "_aggregate": {
+    "covered": 76,
+    "executable_changed": 76,
+    "pct": 100.0
+   },
+   "crates/fips-lr2021/tests/bridge_consumer_adapter.rs": {
+    "change_kind": "added",
+    "changed_lines": 139,
+    "covered": 76,
+    "executable_changed": 76,
+    "lcov_source": "/home/c08r4d0r/worktrees/pr679-fresh-e2e/reference/fips-lr2021/build/fips/crates/fips-lr2021/tests/bridge_consumer_adapter.rs",
+    "pct": 100.0,
+    "uncovered_lines": [],
+    "whole_file_covered": 76,
+    "whole_file_da": 76
+   }
+  }
+ }
+}

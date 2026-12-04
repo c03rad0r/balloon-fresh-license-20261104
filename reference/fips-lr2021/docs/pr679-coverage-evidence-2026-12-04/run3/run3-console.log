@@ -1,0 +1,120 @@
+info: cargo-llvm-cov currently setting cfg(coverage); you can opt-out it by passing --no-cfg-coverage
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.24
+   Compiling libc v0.2.189
+   Compiling cfg-if v1.0.4
+   Compiling thiserror v2.0.20
+   Compiling utf8parse v0.2.2
+   Compiling serde_core v1.0.229
+   Compiling anstyle-query v1.1.5
+   Compiling anstyle-parse v1.0.0
+   Compiling anstyle v1.0.14
+   Compiling crossbeam-utils v0.8.22
+   Compiling is_terminal_polyfill v1.70.2
+   Compiling colorchoice v1.0.5
+   Compiling bitflags v1.3.2
+   Compiling anstream v1.0.0
+   Compiling heck v0.5.0
+   Compiling clap_lex v1.1.0
+   Compiling strsim v0.11.1
+   Compiling serde v1.0.229
+   Compiling clap_builder v4.6.6
+   Compiling bitflags v2.13.1
+   Compiling scopeguard v1.2.0
+   Compiling syn v3.0.4
+   Compiling crossbeam-channel v0.5.16
+   Compiling bridge-core v0.1.0 (/home/c08r4d0r/worktrees/pr679-fresh-e2e/reference/fips-lr2021/build/fips/crates/bridge-core)
+   Compiling rand_core v0.10.1
+   Compiling getrandom v0.4.3
+   Compiling cpufeatures v0.3.0
+   Compiling chacha20 v0.10.2
+   Compiling nix v0.26.4
+   Compiling rand v0.10.2
+   Compiling thiserror-impl v2.0.20
+   Compiling serde_derive v1.0.229
+   Compiling clap_derive v4.6.4
+   Compiling unescaper v0.1.10
+   Compiling serialport v4.10.1
+   Compiling clap v4.6.6
+   Compiling fips-lr2021 v0.1.0 (/home/c08r4d0r/worktrees/pr679-fresh-e2e/reference/fips-lr2021/build/fips/crates/fips-lr2021)
+    Finished `release` profile [optimized] target(s) in 15.02s
+     Running unittests src/lib.rs (/home/c08r4d0r/worktrees/pr679-fresh-e2e/cov-run3-target/llvm-cov-target/release/deps/bridge_core-7c0ab68e2adcf8fb)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/home/c08r4d0r/worktrees/pr679-fresh-e2e/cov-run3-target/llvm-cov-target/release/deps/fips_lr2021-71002bc8ff746fd6)
+
+running 25 tests
+test bridge::tests::cfg_ext_frame_roundtrips_through_decoder ... ok
+test bridge::tests::cfg_roundtrip ... ok
+test bridge::tests::decodes_split_and_coalesced_frames ... ok
+test bridge::tests::rx_roundtrip ... ok
+test bridge::tests::skips_leading_garbage_and_bad_crc ... ok
+test config::tests::band_profiles_validate ... ok
+test config::tests::custom_frequency_selects_band_path ... ok
+test config::tests::fragment_pacing_defaults_off_and_is_configurable ... ok
+test config::tests::sync_word_parses ... ok
+test crc::tests::crc16_known_value ... ok
+test crc::tests::crc32_known_value ... ok
+test frame::tests::ack_bitmap_helpers ... ok
+test frame::tests::rejects_bad_crc ... ok
+test frame::tests::rejects_wrong_length ... ok
+test frame::tests::roundtrip ... ok
+test link::tests::bad_crc_is_counted ... ok
+test link::tests::ignores_duplicate_frame ... ok
+test link::tests::expires_incomplete_reassembly ... ok
+test link::tests::roundtrip_one_frame ... ok
+test link::tests::nacks_once_at_batch_tail_and_repairs_missing_fragment ... ok
+test link::tests::rejects_ack_for_wrong_peer_or_epoch ... ok
+test link::tests::rejects_oversized_frame ... ok
+test link::tests::delivers_large_frame ... ok
+test link::tests::out_of_order_fragments_reassemble ... ok
+test link::tests::retransmits_missing_fragment ... ok
+
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/fips-lr2021ctl.rs (/home/c08r4d0r/worktrees/pr679-fresh-e2e/cov-run3-target/llvm-cov-target/release/deps/fips_lr2021ctl-93305c7194ce7890)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/fips-lr2021d.rs (/home/c08r4d0r/worktrees/pr679-fresh-e2e/cov-run3-target/llvm-cov-target/release/deps/fips_lr2021d-efc3dc3753789473)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/bridge_consumer_adapter.rs (/home/c08r4d0r/worktrees/pr679-fresh-e2e/cov-run3-target/llvm-cov-target/release/deps/bridge_consumer_adapter-fb8639360720001e)
+
+running 11 tests
+test core_cfg_decodes_exact_15_byte_layout_and_flags ... ok
+test core_cfg_ext_decodes_exact_12_byte_layout ... ok
+test core_decoder_overflow_drops_buffer_and_incoming ... ok
+test chunked_and_coalesced_streams_deliver_every_frame ... ok
+test core_decoder_resyncs_after_crc_mismatch_by_draining_one_byte ... ok
+test split_magic_after_garbage_resyncs ... ok
+test oversized_wire_frame_is_skipped_not_fatal ... ok
+test unknown_kind_filtered_but_decoder_survives ... ok
+test typed_decoder_overflow_rejects_wholesale_and_recovers ... ok
+test oversized_payload_is_rejected_not_emitted ... ok
+test drained_streams_exceeding_the_buffer_are_not_lost ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+Filename                                  Regions    Missed Regions     Cover   Functions  Missed Functions  Executed       Lines      Missed Lines     Cover    Branches   Missed Branches     Cover
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+bridge-core/src/lib.rs                        141                 0   100.00%           7                 0   100.00%          85                 0   100.00%           0                 0         -
+fips-lr2021/src/bin/fips-lr2021ctl.rs         561               561     0.00%          39                39     0.00%         363               363     0.00%           0                 0         -
+fips-lr2021/src/bin/fips-lr2021d.rs           296               296     0.00%          17                17     0.00%         186               186     0.00%           0                 0         -
+fips-lr2021/src/bridge.rs                     468               213    54.49%          26                10    61.54%         269               121    55.02%           0                 0         -
+fips-lr2021/src/config.rs                     262               127    51.53%          24                11    54.17%         251                95    62.15%           0                 0         -
+fips-lr2021/src/crc.rs                         35                 0   100.00%           4                 0   100.00%          28                 0   100.00%           0                 0         -
+fips-lr2021/src/device.rs                     172               172     0.00%          10                10     0.00%         147               147     0.00%           0                 0         -
+fips-lr2021/src/frame.rs                      277                12    95.67%          15                 0   100.00%         162                 8    95.06%           0                 0         -
+fips-lr2021/src/link.rs                       823                63    92.35%          31                 4    87.10%         456                44    90.35%           0                 0         -
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+TOTAL                                        3035              1444    52.42%         173                91    47.40%        1947               964    50.49%           0                 0         -
