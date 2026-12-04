@@ -47,7 +47,7 @@ asserted equal in CI (`tests/host_parity.rs`), so one table serves both.
 | 0x20 | CMD_INT_DATA[2] | 119 | both | RNodeMulti only | vport 2 data; also KIND_SX128X chip-kind byte (rnode.rs:110) |
 | 0x21–0x29 | CMD_STAT_RX/RX→TEMP | 56–64 | dev→host | RNode (RNodeMulti same bytes, tagged by vport) | 0x21 RX, 0x22 TX, 0x23 RSSI, 0x24 SNR, 0x25 CHTM, 0x26 PHYPRM, 0x27 BAT, 0x28 CSMA, 0x29 TEMP |
 | 0x2A | CMD_STAT_ALL | protocol.rs:41 | dev→host | RNode modem-core | grouped query (comment: RNode fw behaviour); not defined in rnode.rs — UNVERIFIED vs upstream host code |
-| 0x2C | CMD_STAT_PHYPRM in modem-core | protocol.rs:42 | dev→host | rnode-modem-core | modem-core renumbered 0x26→0x2C? — CONFLICT, see §4 |
+| 0x2C | CMD_STAT_PHYPRM in modem-core | protocol.rs:42 | dev→host | rnode-modem-core | **BUG — upstream is 0x26** (`Framing.h:46`); see §4 |
 | 0x30 | CMD_BLINK | 67 | host→dev | RNode | defined only; no use found |
 | 0x40 | CMD_RANDOM | 68 | dev→host | RNode (RnodeEvent::Random) | |
 | 0x41 | CMD_FB_EXT | 69 | host→dev | RNode | defined only |
@@ -77,7 +77,7 @@ asserted equal in CI (`tests/host_parity.rs`), so one table serves both.
 | 0x07 | CMD_RADIO_LOCK | 26 | handled? no arm in `handle` match — silent no-op |
 | 0x09? | — | — | NOT DEFINED: no 0x09 anywhere in protocol.rs |
 | 0x2A | CMD_STAT_ALL | 41 | "respond with the full status set" |
-| 0x2C | CMD_STAT_PHYPRM |  protocol.rs:42 | conflicts with rnode.rs:61 CMD_STAT_PHYPRM=0x26 — see §4 |
+| 0x2C | CMD_STAT_PHYPRM | protocol.rs:42 | **BUG — upstream `Framing.h:46` is 0x26**; see §4 |
 | 0x46 | DETECT_RESP | 48 | |
 |  parser.rs? | frame constants FEND/FESC/TFEND/TFESC | frame/kiss_frame.rs (unverified path) | KISS escaping |
 
@@ -142,13 +142,31 @@ feed RNode 0x02 (bandwidth) to a KISSInterface TNC (would set persistence P).
 
 ## 4. Allocation conflicts and unverified entries
 
-- CMD_STAT_PHYPRM: rnode.rs:61 defines 0x26; rnode-modem-core protocol.rs:42
-  defines 0x2C. Both claim PHY parameters. The host-parity test
-  (host_parity.rs) asserts equality of the shared constants, yet these two
-  files both carry a PHYPRM constant with different values — one is wrong or
-  they are different commands. UNVERIFIED which matches upstream RNode fw.
-  Also 0x2A CMD_STAT_ALL exists in modem-core but not in rnode.rs host view.
-  Both files sit in the same workspace; a grep is needed in A4 to resolve.
+- CMD_STAT_PHYPRM — **RESOLVED (2026-12-04). Upstream is 0x26; the
+  modem-core value 0x2C is a BUG.**
+
+  Upstream RNode firmware, `markqvist/RNode_Firmware` @ `56775c51`
+  (2026-09-27), `Framing.h:46`:
+
+      #define CMD_STAT_PHYPRM 0x26
+
+  and the neighbouring block confirms the sequence — `0x25` `CMD_STAT_CHTM`,
+  `0x26` `CMD_STAT_PHYPRM`, `0x27` `CMD_STAT_BAT`, `0x28` `CMD_STAT_CSMA`,
+  `0x29` `CMD_STAT_TEMP`. So `rnode.rs:61` (`0x26`) matches upstream and
+  `rnode-modem-core/src/protocol.rs:42` (`0x2C`) is wrong.
+
+  Consequence: a modem built on `rnode-modem-core` reports PHY parameters on a
+  command byte no real RNode host reads — the host sees silence, not a reply.
+  **Not previously caught** because the workspace's `host_parity.rs` does NOT
+  assert constant equality: it compares three hand-written frame-byte triples
+  (`CMD_DETECT`, `0x00`, `0x23`). Two constants with different values in the
+  same workspace therefore pass CI. A test that actually compares every shared
+  command constant is the fix.
+
+  Also noted: `0x2A` CMD_STAT_ALL exists in modem-core but is absent from the
+  upstream `Framing.h` command block read here; treat as unverified, not as
+  evidence of a second bug — it may be a later firmware addition.
+
 - CMD_ERROR=0x90 (rnode.rs:85) collides with CMD_INT_DATA[5]=0x90 (rnode.rs:118)
   in multi mode. Not a bug (parser context distinguishes), but any extension
   opcode must avoid 0x90 to not shadow vport-5 data.
