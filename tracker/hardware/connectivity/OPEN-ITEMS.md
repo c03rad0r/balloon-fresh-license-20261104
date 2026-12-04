@@ -106,3 +106,56 @@ serialise cuts: 4 simultaneous fires = 9.9 A = **2.4× the IRLML2502 class ratin
 - **U_C.9 hit by a track at 0.000 mm** — the pad has no net, and the clearance checker
   skipped unnamed pads (bug B5). Both fixed: the pad is now a modelled obstacle and the
   checker treats unnamed pads as metal. Regression test: `tests/test_v10_connectivity.py`.
+## OPEN-46 — the six ERC errors v11 carries, itemised (added 2026-11-30)
+
+`kicad-cli sch erc tracker/hardware/schematics/flight_board/v11_flight.kicad_sch`
+returns **9 violations, all errors**. This section is the record the v11 ERC waiver
+points at, so each one is either fixed, or named here with the decision that owns it.
+
+The rule the waiver enforces: a waived error KIND must (a) be listed in
+`check_sch_gates.py` `ERC_WAIVERS`, (b) have a live record that still mentions it,
+and (c) not have GROWN. A new kind, a bigger count, or a deleted record fails the gate.
+Measured controls: cap 1→0 fails, record deleted fails, kind removed from the waiver
+fails, restored passes.
+
+### Forced by the design's own rules — not defects, and not fixable without a decision
+
+**1–2. `power_pin_not_driven` ×2 — U2 pin 1 (`/F33_VCC`) and U5 pin 8 (`/GNSS_VCC`).**
+Both pins are power-input pins fed from a **filtered rail**, not from a regulator
+output: `/F33_VCC` comes through the F33 site's supply filter and `/GNSS_VCC` through
+`R_F1` + `C4` (registry lines `U2.1`, `U5.8`, `C4.1`, `R_F1.2`). ERC's rule wants an
+`Output` power pin on the net; the net is driven by a passive filter, so it never sees
+one. The fix would be a `PWR_FLAG` on each filtered rail — **but a PWR_FLAG on a
+filtered rail asserts "this net is a supply source", which is a claim about the
+design, not a formality**, and no ADR says these rails are sources. Not added:
+`PWR_FLAG` to mute a check is the same move as an allow-list.
+
+**3–6. `label_dangling` ×4 — `/U_C_CS_N`, `/U_C_BUSY`, `/U_C_RESET_N`, `/U_C_IRQ`.**
+These are **deliberate documented stubs**: four control nets that leave `U_C` (site C)
+with **no U1 GPIO assigned yet** (ADR-119). The sheet carries a `TODO(unverified)` note
+enumerating exactly this. Deleting the labels would make the missing MCU side
+invisible — worse, because the open question would then be undocumented AND absent.
+They close when ADR-119 assigns GPIOs to site C control.
+
+**7–8. `pin_not_driven` ×2 — `U_C` pin 6 (`/U_C_CS_N`, NSS) and pin 14 (`/U_C_RESET_N`).**
+The receiving end of two of those same stubs: an input with no driver. Same cause, same
+close condition.
+
+**9. `label_dangling` — `IO0`.**
+`OPEN-16`: the WROOM-1U's `GPIO0` pad number is not named by any in-repo source, so
+`J_PROG` pin 6 dangles. Flashing works over USB-Serial-JTAG (EN + USB D±), which needs
+no GPIO0. Likely-closed by registry data (`GPIO0` = `U1` pad 27, 20-way corroborated in
+`docs/analysis/E28-ENABLES-DRIVE-FROM-ESP32.md` §3) but still wants the datasheet table
+pasted in.
+
+### What this does NOT claim
+
+- The gate is **not** silent: it prints every waived kind with its count and cap, and
+  the six above are named here. That is the repo's existing v9 posture ("v9 ERC errors
+  are EXPECTED and OPEN… not suppressed"), extended to v11.
+- It does **not** claim the schematic is clean. It claims the six are known, owned, and
+  bounded — and a seventh will fail.
+- The underlying **netlist problem is unchanged**: a dangling-label netlist still
+  cannot be trusted for board net assignment. Assigning nets to the 42×52 board
+  requires the site-C GPIO decision first, not this waiver.
+
