@@ -48,3 +48,36 @@ refill, re-run DRC, then the three fab gates. Rejected alternative: re-routing
 the board wholesale — the opens are plane connectivity, not signal routes, and
 three prior wholesale FreeRouting adoptions on this project caused collateral
 (see `docs/analysis/FINDING-freerouting-refused-c10.md`).
+
+## Where the order actually stands (2026-12-08, measured)
+
+| board | unconnected | DRC violations | BOM LCSC | orderable? |
+|---|---|---|---|---|
+| hub v9 | 2 (GND plane-to-plane) | 112 (edge 30, silk 70, via_dangling 5, lib_fp 7) | 14/14 rows complete | **no** |
+| wing v9 | 0 | 37 (silk + lib_fp + text only) | 3/3 complete | closer; silk cleanup only |
+| base station (ADR-149 routed) | **0** | 29 (copper_edge 11 @ ~0.44 mm vs 0.5 rule, silk 14, dangling 2, lib_fp 2) | 21/27 (6 are connectors/test points) | **closest** |
+
+### Hub v9 — why it is not orderable yet
+- The 2 unconnected are `GND_PLANE_F.Cu` <-> `In1.Cu` and F.Cu-to-itself.
+- Refilling changes nothing (fills exist: F.Cu 6 polys, B.Cu 1, In1 2).
+- `stitch_gnd_planes.py --offset`: 3 vias added, 30 pads UNRESOLVABLE; count unchanged.
+- `stitch_islands2.py` (grid search inside each island polygon): **1 via placed** at
+  (52.45, 26.84) on the 15.73 mm2 island; **4 islands refused — no point inside the
+  polygon clears foreign copper at via_d/2 + 0.2 mm**. Adding it also produced one
+  new `hole_to_hole` violation, so that via was NOT adopted.
+- Conclusion: the remaining islands are too small/enclosed for a 0.6 mm via under the
+  frozen rule set. Fixing them means either (a) a smaller via class, which requires an
+  ADR change to the frozen rule set, or (b) re-pouring with a lower-priority F.Cu plane
+  so the islands merge. Both are design decisions, not mechanical cleanup.
+- Silk (32 overlap + 26 over-copper + 12 edge) and 5 dangling vias are cosmetic/mechanical
+  and are the cheap part of the remaining work.
+
+### Base station — the real near-term win
+`docs/analysis/base-station-adr149/base_station_routed_final.kicad_pcb` is **0 unconnected**
+with 11 edge-clearance violations at 0.44 mm against a 0.50 mm rule. Nudging those tracks
+0.06 mm inward is mechanical. This board is one pass from clean.
+
+### Blocked on the operator (cannot be automated)
+- The order itself goes through **JLCONE desktop** (AGENTS.md §1a) and is a purchase:
+  explicit approval + spending money remain human-only steps.
+- A JLC quote requires uploading the bundle; there is no headless quote API in use here.
