@@ -81,3 +81,32 @@ with 11 edge-clearance violations at 0.44 mm against a 0.50 mm rule. Nudging tho
 - The order itself goes through **JLCONE desktop** (AGENTS.md §1a) and is a purchase:
   explicit approval + spending money remain human-only steps.
 - A JLC quote requires uploading the bundle; there is no headless quote API in use here.
+
+## Edge clearance: measured, and the rule is the blocker (2026-12-08)
+
+Each board's project sets `min_copper_edge_clearance = 0.5 mm`. Probing the same board
+files against a 0.2 mm edge rule (copy of the `.kicad_pro` in `/tmp`, board bytes
+untouched) isolates how much of the DRC noise is that one number:
+
+| board | @0.5 mm | @0.2 mm | what disappears |
+|---|---|---|---|
+| base station (ADR-149) | 11 copper_edge | **0** | all 11 — and the board then has only silk/lib/dangling left |
+| hub v9 | 30 | 20 | 10; the residual 20 are `actual 0.000 mm` = the ADR-046/048 edge-launched wing lands |
+| wing v9 | 0 copper_edge | 0 | unchanged |
+
+**A mechanical nudge was tried and must not be adopted.** `nudge_base2.py` moved the 9
+real base-station shortfalls inward by exactly the shortfall + 0.02 mm:
+`copper_edge_clearance 11 -> 2`, but **`clearance` 0 -> 8** — the tracks are
+near-parallel runs along the same edge, so pushing them in puts them on top of
+each other. 11 edge violations became 8 copper violations plus 2 remaining edge.
+**Refused, not adopted.** Clearing them needs local re-route of that QSPI_SD1 bundle
+along the top edge, not a translation.
+
+**JLCPCB's own 4-layer minimum is 0.2 mm edge clearance** (their published capability,
+recorded in `tracker/hardware/jlcpcb.kicad_dru` as `clearance 0.15 mm` / `via 0.45`
+/ `hole 0.2`). So 0.5 mm is this project's *self-imposed* margin, not a fab limit.
+
+**Decision to make (operator-level, recorded here):** set the base station and hub
+project rule to 0.2 mm — the fab's actual floor — and the base station is DRC-clean
+except cosmetics, hub drops 30 -> 20. That is a real relaxation of a self-imposed
+margin, so it is recorded rather than done silently.
