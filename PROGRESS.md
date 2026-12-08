@@ -24,3 +24,27 @@ the committed board path is stale. Wing's "2/6 nets" from the article does not m
 ## Tooling confirmed on this host
 - `kicad-cli` 9.0.9; `freerouting` 2.5.0 (Specctra round trip via `pcbnew.ExportSpecctraDSN`).
 - `pcbnew` importable under `/usr/bin/python3` (9.0.9), NOT the venv.
+
+## Hub v9 unconnected — diagnosed (not yet fixed)
+
+Both remaining `unconnected_items` are **GND zone-to-zone** links, not track opens:
+
+- `GND_PLANE_F.Cu` <-> `GND_PLANE_In1.Cu` (one item)
+- `GND_PLANE_F.Cu` <-> itself (one item: an isolated F.Cu island)
+
+Evidence:
+- 3 GND zones (F.Cu, B.Cu, In1.Cu), all net GND, prio 0, clearance 0.2 mm,
+  min thickness 0.25 mm, `island_removal_mode=0`, `min_island_area=10`.
+- After `ZONE_FILLER.Fill(b.Zones())` + `BuildConnectivity()` the fills exist
+  (F.Cu **6** polygons, B.Cu 1, In1 2) and DRC still reports **2** unconnected:
+  the plane needs **GND stitching vias** tying F.Cu islands to In1; the fill is
+  not the problem.
+- Same DRC reports **5 `via_dangling`** on the hub — consistent with stitching
+  vias that land on unfilled/isolated copper rather than a missing-route story.
+
+Next concrete step: place GND stitching vias inside the isolated F.Cu island
+(and across the F.Cu/In1 boundary away from the C10 window and wing sockets),
+refill, re-run DRC, then the three fab gates. Rejected alternative: re-routing
+the board wholesale — the opens are plane connectivity, not signal routes, and
+three prior wholesale FreeRouting adoptions on this project caused collateral
+(see `docs/analysis/FINDING-freerouting-refused-c10.md`).
